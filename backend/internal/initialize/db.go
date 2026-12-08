@@ -10,10 +10,10 @@ import (
 	"gorm.io/gorm"
 	gormlogger "gorm.io/gorm/logger"
 
-	"agrilysis/internal/config"
-	"agrilysis/internal/migration"
-	"agrilysis/internal/pkg/gormlog"
-	"agrilysis/internal/pkg/version"
+	"github.com/ccnuzw/agrilysis/internal/config"
+	"github.com/ccnuzw/agrilysis/internal/migration"
+	"github.com/ccnuzw/agrilysis/internal/pkg/gormlog"
+	"github.com/ccnuzw/agrilysis/internal/pkg/version"
 )
 
 // migrateTimeout 是启动时执行迁移的总时限，包含等其它实例释放迁移锁的时间。

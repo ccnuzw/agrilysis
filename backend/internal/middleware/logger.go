@@ -7,7 +7,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"agrilysis/internal/pkg/reqctx"
+	"github.com/ccnuzw/agrilysis/internal/pkg/reqctx"
 )
 
 // Logger 在请求结束时记录一条访问日志。

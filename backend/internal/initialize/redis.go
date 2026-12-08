@@ -8,7 +8,7 @@ import (
 
 	"github.com/redis/go-redis/v9"
 
-	"agrilysis/internal/config"
+	"github.com/ccnuzw/agrilysis/internal/config"
 )
 
 // redisPingTimeout 是启动时 PING 的超时，连不上就失败。

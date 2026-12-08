@@ -11,9 +11,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"agrilysis/internal/middleware"
-	"agrilysis/internal/pkg/reqctx"
-	"agrilysis/internal/pkg/token"
+	"github.com/ccnuzw/agrilysis/internal/middleware"
+	"github.com/ccnuzw/agrilysis/internal/pkg/reqctx"
+	"github.com/ccnuzw/agrilysis/internal/pkg/token"
 )
 
 const testSecret = "0123456789abcdef0123456789abcdef"

@@ -14,11 +14,11 @@ import (
 
 	"gorm.io/gorm"
 
-	"agrilysis/internal/config"
-	"agrilysis/internal/initialize"
-	"agrilysis/internal/migration"
-	"agrilysis/internal/pkg/logger"
-	"agrilysis/internal/pkg/version"
+	"github.com/ccnuzw/agrilysis/internal/config"
+	"github.com/ccnuzw/agrilysis/internal/initialize"
+	"github.com/ccnuzw/agrilysis/internal/migration"
+	"github.com/ccnuzw/agrilysis/internal/pkg/logger"
+	"github.com/ccnuzw/agrilysis/internal/pkg/version"
 )
 
 // runTimeout 是整个命令的总时限，防止卡在等锁上无人值守。

@@ -18,7 +18,7 @@ import (
 
 	"gorm.io/gorm"
 
-	"agrilysis/migrations"
+	"github.com/ccnuzw/agrilysis/migrations"
 )
 
 const (

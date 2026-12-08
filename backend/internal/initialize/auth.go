@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 
-	"agrilysis/internal/config"
+	"github.com/ccnuzw/agrilysis/internal/config"
 )
 
 // minAuthSecretLen 是 HS256 密钥的最小长度（256 位）。

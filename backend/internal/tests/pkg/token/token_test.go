@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"agrilysis/internal/pkg/token"
+	"github.com/ccnuzw/agrilysis/internal/pkg/token"
 )
 
 const testSecret = "0123456789abcdef0123456789abcdef"

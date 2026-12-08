@@ -1,4 +1,4 @@
-module agrilysis
+module github.com/ccnuzw/agrilysis
 
 go 1.26.0
 

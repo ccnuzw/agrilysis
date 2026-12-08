@@ -9,7 +9,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"agrilysis/internal/pkg/reqctx"
+	"github.com/ccnuzw/agrilysis/internal/pkg/reqctx"
 )
 
 // CtxRequestIDKey 是请求 ID 在 gin.Context 中的键。

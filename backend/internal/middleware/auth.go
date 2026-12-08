@@ -5,10 +5,10 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"agrilysis/internal/pkg/errcode"
-	"agrilysis/internal/pkg/reqctx"
-	"agrilysis/internal/pkg/response"
-	"agrilysis/internal/pkg/token"
+	"github.com/ccnuzw/agrilysis/internal/pkg/errcode"
+	"github.com/ccnuzw/agrilysis/internal/pkg/reqctx"
+	"github.com/ccnuzw/agrilysis/internal/pkg/response"
+	"github.com/ccnuzw/agrilysis/internal/pkg/token"
 )
 
 // bearerPrefix 是 Authorization 头的前缀，大小写不敏感。

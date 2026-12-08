@@ -22,10 +22,10 @@ COPY . .
 # 版本号由 --build-arg 注入，与 ldflags 机制一致（Makefile 也是这么做）。
 ARG VERSION=dev
 RUN CGO_ENABLED=0 go build -trimpath \
-        -ldflags "-s -w -X agrilysis/internal/pkg/version.Version=${VERSION}" \
+        -ldflags "-s -w -X github.com/ccnuzw/agrilysis/internal/pkg/version.Version=${VERSION}" \
         -o /out/server ./cmd/server \
  && CGO_ENABLED=0 go build -trimpath \
-        -ldflags "-s -w -X agrilysis/internal/pkg/version.Version=${VERSION}" \
+        -ldflags "-s -w -X github.com/ccnuzw/agrilysis/internal/pkg/version.Version=${VERSION}" \
         -o /out/migrate ./cmd/migrate
 
 FROM ${RUNTIME_IMAGE}

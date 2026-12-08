@@ -17,12 +17,12 @@ import (
 	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
 
-	"agrilysis/internal/cache"
-	"agrilysis/internal/config"
-	"agrilysis/internal/pkg/logger"
-	"agrilysis/internal/repository"
-	"agrilysis/internal/router"
-	"agrilysis/internal/service"
+	"github.com/ccnuzw/agrilysis/internal/cache"
+	"github.com/ccnuzw/agrilysis/internal/config"
+	"github.com/ccnuzw/agrilysis/internal/pkg/logger"
+	"github.com/ccnuzw/agrilysis/internal/repository"
+	"github.com/ccnuzw/agrilysis/internal/router"
+	"github.com/ccnuzw/agrilysis/internal/service"
 )
 
 // shutdownTimeout 是优雅关闭的最长等待时间，超时后强制断开。

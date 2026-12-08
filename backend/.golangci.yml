@@ -42,17 +42,17 @@ linters:
               desc: "A1: service 层不得依赖 HTTP 框架，取参与响应留在 handler"
             - pkg: gorm.io/gorm
               desc: "A1: service 层不得直接依赖 ORM，通过自己声明的 Repo 接口取数"
-            - pkg: agrilysis/internal/repository
+            - pkg: github.com/ccnuzw/agrilysis/internal/repository
               desc: "A2: service 通过接口使用数据能力，不 import 实现包"
-            - pkg: agrilysis/internal/cache
+            - pkg: github.com/ccnuzw/agrilysis/internal/cache
               desc: "A2: 同上，缓存能力以接口声明在 service"
         handler:
           files:
             - "**/internal/handler/**"
           deny:
-            - pkg: agrilysis/internal/repository
+            - pkg: github.com/ccnuzw/agrilysis/internal/repository
               desc: "A1: handler 不得直接访问数据层"
-            - pkg: agrilysis/internal/cache
+            - pkg: github.com/ccnuzw/agrilysis/internal/cache
               desc: "A1: handler 不得直接访问缓存层"
             - pkg: gorm.io/gorm
               desc: "A1: handler 不得操作数据库"
@@ -60,7 +60,7 @@ linters:
           files:
             - "**/internal/model/**"
           deny:
-            - pkg: agrilysis/internal
+            - pkg: github.com/ccnuzw/agrilysis/internal
               desc: "A1: model 不得依赖任何内部包"
         no-di:
           files:
@@ -124,7 +124,7 @@ formatters:
   settings:
     goimports:
       local-prefixes:
-        - agrilysis
+        - github.com/ccnuzw/agrilysis
 
 issues:
   max-issues-per-linter: 0

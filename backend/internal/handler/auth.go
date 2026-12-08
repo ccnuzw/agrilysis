@@ -3,11 +3,11 @@ package handler
 import (
 	"github.com/gin-gonic/gin"
 
-	"agrilysis/internal/model"
-	"agrilysis/internal/pkg/errcode"
-	"agrilysis/internal/pkg/reqctx"
-	"agrilysis/internal/pkg/response"
-	"agrilysis/internal/service"
+	"github.com/ccnuzw/agrilysis/internal/model"
+	"github.com/ccnuzw/agrilysis/internal/pkg/errcode"
+	"github.com/ccnuzw/agrilysis/internal/pkg/reqctx"
+	"github.com/ccnuzw/agrilysis/internal/pkg/response"
+	"github.com/ccnuzw/agrilysis/internal/service"
 )
 
 // AuthHandler 提供注册、登录与当前用户接口。

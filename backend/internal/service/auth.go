@@ -9,9 +9,9 @@ import (
 
 	"golang.org/x/crypto/bcrypt"
 
-	"agrilysis/internal/model"
-	"agrilysis/internal/pkg/errcode"
-	"agrilysis/internal/pkg/token"
+	"github.com/ccnuzw/agrilysis/internal/model"
+	"github.com/ccnuzw/agrilysis/internal/pkg/errcode"
+	"github.com/ccnuzw/agrilysis/internal/pkg/token"
 )
 
 const (

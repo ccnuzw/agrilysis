@@ -8,7 +8,7 @@ import (
 
 	"gorm.io/gorm"
 
-	"agrilysis/internal/model"
+	"github.com/ccnuzw/agrilysis/internal/model"
 )
 
 // UserRepo 是用户表的数据访问。

@@ -5,7 +5,7 @@
 
 ## 技术栈
 
-- Go 1.26，模块名 `agrilysis`
+- Go 1.26，模块名 `github.com/ccnuzw/agrilysis`
 - Web：Gin；运行模式由 `server.mode` 控制（只有 `debug` 才开调试输出）
 - 存储：GORM + PostgreSQL 16（连接池、pgx 驱动）；缓存：go-redis v9
 - 配置：Viper（YAML + `APP_` 前缀环境变量覆盖）

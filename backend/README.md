@@ -6,7 +6,7 @@ Go + Gin 后端。技术栈与分层已完整搭好，业务模块待定。
 
 | 项     | 选择                                        | 备注                                          |
 | ------ | ------------------------------------------- | --------------------------------------------- |
-| 语言   | Go 1.26                                     | 模块名 `agrilysis`                                 |
+| 语言   | Go 1.26                                     | 模块名 `github.com/ccnuzw/agrilysis`               |
 | Web    | Gin v1.12                                   | 只有 `server.mode=debug` 才输出调试信息        |
 | ORM    | GORM v1.31 + pgx（PostgreSQL 16）           | SQL 日志接到 `log/slog`，见 `internal/pkg/gormlog` |
 | 缓存   | go-redis v9                                 | 未启用时降级，不报错                          |

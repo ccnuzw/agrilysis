@@ -12,11 +12,11 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"agrilysis/internal/handler"
-	"agrilysis/internal/middleware"
-	"agrilysis/internal/model"
-	"agrilysis/internal/pkg/errcode"
-	"agrilysis/internal/service"
+	"github.com/ccnuzw/agrilysis/internal/handler"
+	"github.com/ccnuzw/agrilysis/internal/middleware"
+	"github.com/ccnuzw/agrilysis/internal/model"
+	"github.com/ccnuzw/agrilysis/internal/pkg/errcode"
+	"github.com/ccnuzw/agrilysis/internal/service"
 )
 
 const authTestSecret = "0123456789abcdef0123456789abcdef"

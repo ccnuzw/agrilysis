@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"agrilysis/internal/model"
-	"agrilysis/internal/pkg/errcode"
-	"agrilysis/internal/pkg/token"
-	"agrilysis/internal/service"
+	"github.com/ccnuzw/agrilysis/internal/model"
+	"github.com/ccnuzw/agrilysis/internal/pkg/errcode"
+	"github.com/ccnuzw/agrilysis/internal/pkg/token"
+	"github.com/ccnuzw/agrilysis/internal/service"
 )
 
 const testSecret = "0123456789abcdef0123456789abcdef"

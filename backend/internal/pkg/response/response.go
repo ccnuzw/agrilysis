@@ -6,8 +6,8 @@ package response
 import (
 	"github.com/gin-gonic/gin"
 
-	"agrilysis/internal/pkg/errcode"
-	"agrilysis/internal/pkg/reqctx"
+	"github.com/ccnuzw/agrilysis/internal/pkg/errcode"
+	"github.com/ccnuzw/agrilysis/internal/pkg/reqctx"
 )
 
 // Body 是所有接口的统一响应体。

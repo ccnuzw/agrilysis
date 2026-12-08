@@ -6,7 +6,7 @@ import (
 	"errors"
 	"testing"
 
-	"agrilysis/internal/service"
+	"github.com/ccnuzw/agrilysis/internal/service"
 )
 
 // stubPinger 是可控的探活器：err 为 nil 表示组件可用。

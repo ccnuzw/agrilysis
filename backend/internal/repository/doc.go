@@ -4,7 +4,7 @@
 // 本包不判断业务规则（那是 service 的事），只回答「查到了什么、有没有错」。
 package repository
 
-import "agrilysis/internal/model"
+import "github.com/ccnuzw/agrilysis/internal/model"
 
 // ErrNotFound 表示记录不存在，等价于 model.ErrNotFound。
 //

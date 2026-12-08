@@ -21,7 +21,7 @@ run:
 
 ## build: 编译到 bin/server，用 ldflags 注入版本号
 build:
-	$(GO) build -trimpath -ldflags "-s -w -X agrilysis/internal/pkg/version.Version=$(VERSION)" -o $(BIN) ./cmd/server
+	$(GO) build -trimpath -ldflags "-s -w -X github.com/ccnuzw/agrilysis/internal/pkg/version.Version=$(VERSION)" -o $(BIN) ./cmd/server
 
 ## test: go test ./...
 test:
@@ -31,7 +31,7 @@ test:
 test-race:
 	$(GO) test -race $(PKG)
 
-## fmt: golangci-lint fmt（gofmt + goimports，本地包前缀 agrilysis）
+## fmt: golangci-lint fmt（gofmt + goimports，本地包前缀 github.com/ccnuzw/agrilysis）
 fmt:
 	$(LINT) fmt $(PKG)
 

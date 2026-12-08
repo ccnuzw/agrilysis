@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"os"
 
-	"agrilysis/internal/config"
-	"agrilysis/internal/initialize"
+	"github.com/ccnuzw/agrilysis/internal/config"
+	"github.com/ccnuzw/agrilysis/internal/initialize"
 )
 
 func main() {

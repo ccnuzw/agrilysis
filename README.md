@@ -26,10 +26,10 @@
 | 产品名 | `AgriLysis` |
 | 仓库 / 二进制 / 数据库 | `agrilysis` |
 | Web 包名 | `@agrilysis/web` |
-| Go module | 当前为 `agrilysis`；发布到 GitHub 前改成 `github.com/<owner>/agrilysis`，并同步替换 import |
+| Go module | `github.com/ccnuzw/agrilysis`（import 与 ldflags 注入都用此全路径） |
 | Docker 镜像 | `agrilysis-backend`、`agrilysis-web` |
 
-Go module 暂用短路径是为了本地可直接构建；一旦确定 GitHub owner，应先改 module 再推首个公开提交。
+仓库地址：[github.com/ccnuzw/agrilysis](https://github.com/ccnuzw/agrilysis)。默认分支为 `master`。
 
 ## 环境要求
 

@@ -6,8 +6,8 @@ package handler
 import (
 	"github.com/gin-gonic/gin"
 
-	"agrilysis/internal/pkg/response"
-	"agrilysis/internal/pkg/version"
+	"github.com/ccnuzw/agrilysis/internal/pkg/response"
+	"github.com/ccnuzw/agrilysis/internal/pkg/version"
 )
 
 // HealthHandler 提供健康检查接口。

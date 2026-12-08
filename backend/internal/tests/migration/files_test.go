@@ -6,8 +6,8 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"agrilysis/internal/migration"
-	"agrilysis/migrations"
+	"github.com/ccnuzw/agrilysis/internal/migration"
+	"github.com/ccnuzw/agrilysis/migrations"
 )
 
 func TestLoadFilesOrdersByName(t *testing.T) {

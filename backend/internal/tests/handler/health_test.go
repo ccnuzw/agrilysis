@@ -16,10 +16,10 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"agrilysis/internal/handler"
-	"agrilysis/internal/pkg/errcode"
-	"agrilysis/internal/pkg/version"
-	"agrilysis/internal/service"
+	"github.com/ccnuzw/agrilysis/internal/handler"
+	"github.com/ccnuzw/agrilysis/internal/pkg/errcode"
+	"github.com/ccnuzw/agrilysis/internal/pkg/version"
+	"github.com/ccnuzw/agrilysis/internal/service"
 )
 
 // stubPinger 是可控的探活器：err 为 nil 表示组件可用。

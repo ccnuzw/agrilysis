@@ -10,13 +10,26 @@
 
 # 运行时产物
 *.log
+*.pid
 bin/
 backend/bin/
 backend/data/
+backend/tmp/
 web/dist/
 web/node_modules/
 node_modules/
 dist/
+tmp/
+
+# 构建与测试产物
+*.test
+*.out
+*.prof
+coverage/
+backend/coverage/
+web/coverage/
+web/.vite/
+
 # 升级前的数据库备份（大文件，不进版本库）
 backups/
 
@@ -30,5 +43,9 @@ backend/configs/*.local.yaml
 # 线上观测原文与令牌
 .traces/
 
-# AI 工作记忆目录（不进版本库）
+# AI 工作记忆与本地设置（不进版本库）
 .workbuddy/
+.claude/settings.local.json
+.claude/worktrees/
+CLAUDE.local.md
+*.code-workspace

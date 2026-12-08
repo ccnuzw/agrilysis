@@ -5,9 +5,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"agrilysis/internal/pkg/errcode"
-	"agrilysis/internal/pkg/reqctx"
-	"agrilysis/internal/pkg/response"
+	"github.com/ccnuzw/agrilysis/internal/pkg/errcode"
+	"github.com/ccnuzw/agrilysis/internal/pkg/reqctx"
+	"github.com/ccnuzw/agrilysis/internal/pkg/response"
 )
 
 // Recovery 捕获 handler 链路里的 panic，转成统一的 500 响应。

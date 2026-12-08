@@ -7,9 +7,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"agrilysis/internal/pkg/errcode"
-	"agrilysis/internal/pkg/response"
-	"agrilysis/internal/service"
+	"github.com/ccnuzw/agrilysis/internal/pkg/errcode"
+	"github.com/ccnuzw/agrilysis/internal/pkg/response"
+	"github.com/ccnuzw/agrilysis/internal/service"
 )
 
 // readinessTimeout 是就绪检查的总时限：探活不该跟着请求一直挂着。

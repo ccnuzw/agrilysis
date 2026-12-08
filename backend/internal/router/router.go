@@ -6,12 +6,12 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"agrilysis/internal/config"
-	"agrilysis/internal/handler"
-	"agrilysis/internal/middleware"
-	"agrilysis/internal/pkg/errcode"
-	"agrilysis/internal/pkg/response"
-	"agrilysis/internal/service"
+	"github.com/ccnuzw/agrilysis/internal/config"
+	"github.com/ccnuzw/agrilysis/internal/handler"
+	"github.com/ccnuzw/agrilysis/internal/middleware"
+	"github.com/ccnuzw/agrilysis/internal/pkg/errcode"
+	"github.com/ccnuzw/agrilysis/internal/pkg/response"
+	"github.com/ccnuzw/agrilysis/internal/service"
 )
 
 // Deps 是构造路由所需的依赖，由 initialize 组装后传入（A4）。
