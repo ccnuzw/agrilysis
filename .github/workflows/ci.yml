@@ -1,0 +1,216 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (lint + build + test)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    # 集成测试依赖真实 PostgreSQL / Redis；没有这两个服务时它们会 t.Skip，
+    # 看起来全绿其实一条都没跑（G5），所以这里必须起。
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: agrilysis_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U test -d agrilysis_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_DSN: host=127.0.0.1 port=5432 user=test password=test dbname=agrilysis_test sslmode=disable
+      TEST_REDIS_ADDR: 127.0.0.1:6379
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # lint 与迁移校验都要算相对 master 的增量，需要完整历史
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+
+      - name: golangci-lint（PR 查增量，master 推送查全量）
+        uses: golangci/golangci-lint-action@v8
+        with:
+          version: v2.14.0 # 与 backend/Makefile 的 LINT_VERSION 保持一致
+          working-directory: backend
+          # 用 origin/master 做增量在 master 推送时会得到「0 个文件」的假绿，
+          # 所以只在 PR 上走增量，master 推送跑全量。
+          args: ${{ github.event_name == 'pull_request' && '--new-from-merge-base=origin/master ./...' || './...' }}
+
+      # 迁移只向前：已发布（最近一个 v* tag 里已有）的迁移文件不能修改、删除或改名。
+      - name: 已发布的迁移文件只能新增
+        run: |
+          tag="$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)"
+          if [ -z "$tag" ]; then
+            echo "尚无 v* 标签：迁移不可变守卫未启用，首次发布请打基线 tag（G7）。"
+            exit 0
+          fi
+          changed="$(git diff --name-status "$tag" -- migrations/ | grep -v '^A' || true)"
+          if [ -n "$changed" ]; then
+            echo "相对 $tag，以下迁移文件被修改、删除或改名（已发布的迁移只能新增）："
+            echo "$changed"
+            exit 1
+          fi
+
+      - name: go.mod / go.sum 与代码一致
+        run: |
+          go mod tidy
+          git diff --exit-code go.mod go.sum
+
+      - name: Build
+        run: go build ./...
+
+      # 迁移链路冒烟：全新库能建结构，第二次跑什么都不做（幂等）。
+      - name: 迁移可执行且幂等
+        env:
+          APP_DATABASE_DSN: ${{ env.TEST_DATABASE_DSN }}
+        run: |
+          go run ./cmd/migrate -c configs/config.example.yaml up
+          go run ./cmd/migrate -c configs/config.example.yaml up   # 第二次应无待执行迁移
+          go run ./cmd/migrate -c configs/config.example.yaml status
+
+      - name: Test（含 race）
+        run: go test -race ./...
+
+  web:
+    name: Web (format + typecheck + lint + test + build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.3
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Format check
+        run: bun run format:check
+
+      - name: Typecheck
+        run: bun run typecheck
+
+      - name: Lint
+        run: bun run lint
+
+      - name: Test
+        run: bun run test
+
+      - name: Build
+        run: bun run build
+
+  ui:
+    name: UI (contrast + wrap + overflow)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.3
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      # Playwright 不进项目依赖（要下浏览器，太重），CI 里临时装一份。
+      - name: Install Playwright (throwaway)
+        run: |
+          mkdir -p /tmp/pw
+          cd /tmp/pw
+          bun add playwright
+          bunx playwright install --with-deps chromium
+
+      # V3 对比度、V4 断行/截断、V6 溢出。截断由脚本报「设计截断」供人工判断，
+      # 这里只把硬失败（对比度、溢出、真截断）当门禁。
+      # 服务与检查放在同一步：避免后台进程跨 step 被回收。
+      - name: Check contrast, wrap and overflow
+        run: |
+          bun run dev -- --host 127.0.0.1 --port 5173 > /tmp/vite.log 2>&1 &
+          vite_pid=$!
+          trap 'kill "$vite_pid" 2>/dev/null || true' EXIT
+
+          for _ in $(seq 1 60); do
+            if curl -sf http://127.0.0.1:5173/ >/dev/null; then break; fi
+            sleep 1
+          done
+          if ! curl -sf http://127.0.0.1:5173/ >/dev/null; then
+            cat /tmp/vite.log
+            exit 1
+          fi
+
+          PLAYWRIGHT_PATH=/tmp/pw/node_modules/playwright \
+          UI_CHECK_URL=http://127.0.0.1:5173 \
+          node ../scripts/ui-check.mjs
+
+  meta:
+    name: Repo hygiene (skills lock)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Skills lock
+        run: node scripts/skills-lock.mjs --check
+
+  release-check:
+    name: 发版契约（VERSION / CHANGELOG / tag 一致）
+    runs-on: ubuntu-latest
+    needs: [backend, web, ui, meta]
+    if: startsWith(github.ref, 'refs/tags/v')
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 三方一致校验
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          version="$(tr -d '[:space:]' < VERSION)"
+          if [ "v$version" != "$tag" ]; then
+            echo "标签 $tag 与 VERSION（$version）不一致" >&2
+            exit 1
+          fi
+          if ! grep -q "^## \[$version\]" CHANGELOG.md; then
+            echo "CHANGELOG.md 缺少 ## [$version] 段落" >&2
+            exit 1
+          fi
+          echo "一致：$tag = VERSION = CHANGELOG 最新段落"

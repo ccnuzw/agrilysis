@@ -1,0 +1,27 @@
+# 可选方案：装了 python 的 pre-commit 才用（brew install pre-commit，然后 pre-commit install）。
+# 默认方案是 scripts/install-hooks.sh，不需要任何额外依赖；两者不要同时装（会互相覆盖 hooksPath）。
+default_stages: [pre-commit]
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]
+      - id: end-of-file-fixer
+      - id: check-merge-conflict
+      - id: check-yaml
+        args: [--allow-multiple-documents]
+      - id: check-added-large-files
+        args: [--maxkb=1024]
+      - id: detect-private-key
+
+  - repo: local
+    hooks:
+      # 与 CI / scripts/check.sh 完全一致：按改动选端跑格式、类型、lint、测试、构建。
+      # 钩子里 git 会设置 GIT_DIR 等变量，先清掉，避免在 linked worktree 中把增量算成全量。
+      - id: check
+        name: check.sh（与 CI 相同）
+        entry: bash -c 'unset GIT_DIR GIT_WORK_TREE GIT_PREFIX; bash scripts/check.sh'
+        language: system
+        pass_filenames: false

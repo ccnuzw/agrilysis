@@ -1,0 +1,39 @@
+name: agrilysis-dev
+
+# 开发环境依赖服务。后端与前端在宿主机上用 make / bun 直接跑，这里只提供数据库与缓存。
+# 端口特意避开常见默认值（5432 / 6379），免得和本机已有的 PostgreSQL、Redis 抢端口。
+# 启用：docker compose -f docker-compose.dev.yml up -d
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      # 仅本地开发用的默认口令，不要复用任何线上凭据
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: agrilysis
+    ports:
+      - "15432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d agrilysis"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "16380:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+volumes:
+  postgres_data:
+  redis_data:

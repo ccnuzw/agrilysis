@@ -1,0 +1,34 @@
+# 系统与编辑器
+.DS_Store
+*.swp
+.idea/
+.vscode/*
+!.vscode/settings.json
+
+# 归档：旧项目数据与产物，不再参与开发
+/backup/
+
+# 运行时产物
+*.log
+bin/
+backend/bin/
+backend/data/
+web/dist/
+web/node_modules/
+node_modules/
+dist/
+# 升级前的数据库备份（大文件，不进版本库）
+backups/
+
+# 本地私有配置与密钥
+.env
+.env.*
+# 模板要进版本库，否则别人不知道要配哪些项
+!.env.example
+backend/configs/*.local.yaml
+
+# 线上观测原文与令牌
+.traces/
+
+# AI 工作记忆目录（不进版本库）
+.workbuddy/

@@ -1,0 +1,55 @@
+# 默认配置。不要在这里写真实密钥、令牌或连接串（A10）。
+# 本地私有覆盖写在同目录的 config.local.yaml（已 gitignore）。
+# 任何一项都可以用环境变量覆盖：APP_ + 大写路径、点换下划线，例如 APP_SERVER_PORT=9000。
+env: dev
+
+server:
+  port: 8080
+  # debug 只在本地开；其余值一律按 release 运行。
+  mode: debug
+  # 允许跨域的来源，本地前端是 http://127.0.0.1:5173。
+  allow_origins:
+    - http://127.0.0.1:5173
+    - http://localhost:5173
+
+database:
+  # 例：host=127.0.0.1 port=15432 user=postgres password=postgres dbname=agrilysis sslmode=disable
+  # 走 config.local.yaml 或 APP_DATABASE_DSN 注入，不要写在这里。
+  # 留空时后端照常启动，只是数据库相关能力不可用（/ready 会显示 db 未配置）。
+  dsn: ""
+  # 启动时自动执行 migrations/ 里未跑过的 SQL（按 advisory lock 串行，多实例安全）。
+  # 如果部署流程里已经显式跑过 make migrate-up，可以关掉。
+  auto_migrate: false
+  # 库里存在本程序没有的迁移时是否照常启动，只在回滚到旧版本时打开。
+  allow_newer_schema: false
+  max_idle_conns: 10
+  max_open_conns: 50
+  # 单条连接最长存活时间，超过会被换掉，避免被中间设备静默断开。
+  conn_max_lifetime: 1h
+  # 超过这个耗时的 SQL 按 warn 记一条。
+  slow_threshold: 200ms
+  # GORM 日志级别：silent / error / warn / info，默认 warn 只报错误与慢查询。
+  log_level: warn
+
+redis:
+  # 关闭时不连接缓存，依赖它的能力自行降级；/ready 会把它列进 skipped 而不是判红。
+  enabled: false
+  addr: 127.0.0.1:6379
+  # 口令走 config.local.yaml 或 APP_REDIS_PASSWORD 注入。
+  password: ""
+  db: 0
+
+auth:
+  # 令牌签名密钥，至少 32 字节。生产必须由环境变量 APP_AUTH_SECRET 注入；
+  # 留空时本地会生成临时密钥（重启后令牌全部失效），非 debug 环境直接拒绝启动。
+  secret: ""
+  # 访问令牌有效期。
+  access_ttl: 24h
+  # 签发者标识，校验时比对，避免拿别的系统的令牌混进来。
+  issuer: agrilysis
+
+log:
+  # debug / info / warn / error
+  level: info
+  # json / text
+  format: json

@@ -1,0 +1,131 @@
+version: "2"
+
+# 规则与 linter 的对应关系见 docs/standards/README.md。每个 linter 的注释里标了规则编号。
+run:
+  timeout: 5m
+  tests: true
+
+linters:
+  default: none
+  enable:
+    - bodyclose
+    - depguard
+    - errcheck
+    - errorlint
+    - forbidigo
+    - funlen
+    - gochecknoglobals
+    - gocognit
+    - gocritic
+    - godox
+    - gosec
+    - govet
+    - ineffassign
+    - misspell
+    - nestif
+    - noctx
+    - revive
+    - staticcheck
+    - unconvert
+    - unparam
+    - unused
+
+  settings:
+    # A1 / A2 / A4：分层单向依赖 + 不引 DI 框架
+    depguard:
+      rules:
+        service:
+          files:
+            - "**/internal/service/**"
+          deny:
+            - pkg: github.com/gin-gonic/gin
+              desc: "A1: service 层不得依赖 HTTP 框架，取参与响应留在 handler"
+            - pkg: gorm.io/gorm
+              desc: "A1: service 层不得直接依赖 ORM，通过自己声明的 Repo 接口取数"
+            - pkg: agrilysis/internal/repository
+              desc: "A2: service 通过接口使用数据能力，不 import 实现包"
+            - pkg: agrilysis/internal/cache
+              desc: "A2: 同上，缓存能力以接口声明在 service"
+        handler:
+          files:
+            - "**/internal/handler/**"
+          deny:
+            - pkg: agrilysis/internal/repository
+              desc: "A1: handler 不得直接访问数据层"
+            - pkg: agrilysis/internal/cache
+              desc: "A1: handler 不得直接访问缓存层"
+            - pkg: gorm.io/gorm
+              desc: "A1: handler 不得操作数据库"
+        model:
+          files:
+            - "**/internal/model/**"
+          deny:
+            - pkg: agrilysis/internal
+              desc: "A1: model 不得依赖任何内部包"
+        no-di:
+          files:
+            - "$all"
+          deny:
+            - pkg: go.uber.org/fx
+              desc: "A4: 不引入 DI 框架，依赖在 initialize/app.go 手动组装"
+            - pkg: go.uber.org/dig
+              desc: "A4: 同上"
+            - pkg: github.com/google/wire
+              desc: "A4: 同上"
+
+    # R1：函数长度与复杂度上限
+    funlen:
+      lines: 80
+      statements: 50
+      ignore-comments: true
+
+    gocognit:
+      min-complexity: 20
+
+    nestif:
+      # 复杂度 4 约等于 if/for 嵌套 3 层
+      min-complexity: 4
+
+    # R8：不用包级可变状态。
+    # 注意：该 linter 在 v2 不支持 allow 配置，内置已豁免 error 类型与 sync 相关变量；
+    # 构建期注入的版本号是唯一例外，在代码处用 //nolint 写明原因。
+    # E9：统一走 pkg/logger
+    forbidigo:
+      forbid:
+        - pattern: '^fmt\.Print(f|ln)?$'
+          msg: "E9: 统一用 internal/pkg/logger，不要用 fmt.Print*"
+      analyze-types: true
+
+    # R9：TODO 必须带原因和去处
+    godox:
+      keywords:
+        - TODO
+        - FIXME
+
+    misspell:
+      locale: US
+
+    # R2 / R4：命名与导出注释
+    revive:
+      rules:
+        - name: exported
+        - name: var-naming
+        - name: indent-error-flow
+        - name: errorf
+        - name: range
+        - name: superfluous-else
+        - name: unreachable-code
+        - name: redefines-builtin-id
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - agrilysis
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

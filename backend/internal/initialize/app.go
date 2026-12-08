@@ -1,0 +1,166 @@
+// Package initialize 负责初始化服务并组装依赖。
+//
+// 依赖组装只允许发生在这里（A4）：不引入 DI 框架，也没有包级可变单例。
+package initialize
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/redis/go-redis/v9"
+	"gorm.io/gorm"
+
+	"agrilysis/internal/cache"
+	"agrilysis/internal/config"
+	"agrilysis/internal/pkg/logger"
+	"agrilysis/internal/repository"
+	"agrilysis/internal/router"
+	"agrilysis/internal/service"
+)
+
+// shutdownTimeout 是优雅关闭的最长等待时间，超时后强制断开。
+const shutdownTimeout = 10 * time.Second
+
+// App 持有应用运行所需的组件。
+type App struct {
+	cfg    *config.Config
+	log    *slog.Logger
+	db     *gorm.DB
+	rdb    *redis.Client
+	server *http.Server
+}
+
+// New 按配置创建应用：初始化日志 → 连数据库（含迁移）→ 连缓存 → 组装路由 → 创建 HTTP 服务。
+//
+// 任一步失败都直接返回错误，不带病启动：连不上库的服务对外只会一直报错，
+// 早失败反而更容易定位。
+func New(cfg *config.Config) (*App, error) {
+	log := logger.New(cfg.Log.Level, cfg.Log.Format)
+	logger.SetDefault(log)
+
+	// 密钥先定下来：配错或生产环境缺失都要在连库之前失败，省得排查时怀疑数据库。
+	if err := resolveAuthSecret(cfg, log); err != nil {
+		return nil, err
+	}
+
+	db, err := NewDB(cfg.Database, log)
+	if err != nil {
+		return nil, err
+	}
+	rdb, err := NewRedis(cfg.Redis, log)
+	if err != nil {
+		// 已经开出来的连接池要关掉，别在启动失败路径上泄漏连接。
+		closeDB(db)
+		return nil, err
+	}
+
+	// 数据访问入口只包一次：就绪探活与业务仓储共用同一个连接池。
+	var repoDB *repository.DB
+	if db != nil {
+		repoDB = repository.NewDB(db)
+	}
+
+	engine := router.New(router.Deps{
+		Logger:    log,
+		Config:    cfg,
+		Readiness: newReadiness(repoDB, rdb),
+		Auth:      newAuthService(repoDB, cfg.Auth),
+	})
+
+	srv := &http.Server{
+		Addr:    fmt.Sprintf(":%d", cfg.Server.Port),
+		Handler: engine,
+		// 显式设置头部超时，避免慢连接长期占用连接数。
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+	return &App{cfg: cfg, log: log, db: db, rdb: rdb, server: srv}, nil
+}
+
+// newReadiness 组装就绪检查的依赖清单。
+//
+// 用 interface 变量 + 判空赋值，避免「nil 指针装进 interface 变成非 nil」那个经典坑：
+// 直接写 Pinger: repoDB 在 repoDB 为 nil 时会得到一个非 nil 的 interface，
+// 探活时就会 panic 而不是报「未配置」。
+func newReadiness(repoDB *repository.DB, rdb *redis.Client) *service.ReadinessService {
+	var dbPinger service.Pinger
+	if repoDB != nil {
+		dbPinger = repoDB
+	}
+	var cachePinger service.Pinger
+	if rdb != nil {
+		cachePinger = cache.NewRedisPinger(rdb)
+	}
+	return service.NewReadinessService(
+		service.Dependency{Name: "db", Pinger: dbPinger},
+		service.Dependency{Name: "cache", Pinger: cachePinger},
+	)
+}
+
+// newAuthService 组装认证服务；没有数据库时返回 nil，鉴权路由不注册。
+func newAuthService(repoDB *repository.DB, cfg config.Auth) *service.AuthService {
+	if repoDB == nil {
+		return nil
+	}
+	return service.NewAuthService(repository.NewUserRepo(repoDB), service.AuthOptions{
+		Secret: cfg.Secret,
+		TTL:    cfg.AccessTTL,
+		Issuer: cfg.Issuer,
+	})
+}
+
+// Run 启动 HTTP 服务并阻塞，收到 SIGINT / SIGTERM 后优雅关闭。
+func (a *App) Run() error {
+	errCh := make(chan error, 1)
+	go func() {
+		a.log.Info("服务启动", "addr", a.server.Addr, "env", a.cfg.Env)
+		if err := a.server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			errCh <- err
+		}
+	}()
+
+	quit := make(chan os.Signal, 1)
+	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
+
+	select {
+	case err := <-errCh:
+		return fmt.Errorf("服务异常退出: %w", err)
+	case sig := <-quit:
+		a.log.Info("收到退出信号，开始关闭", "signal", sig.String())
+	}
+
+	// 关闭用独立的 ctx：请求的 ctx 在收到信号时可能已被取消，拿它做超时会立即失败。
+	ctx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+	defer cancel()
+	if err := a.server.Shutdown(ctx); err != nil {
+		return fmt.Errorf("优雅关闭失败: %w", err)
+	}
+
+	// 顺序：先停止接收请求，再关缓存，最后关数据库 —— 反过来的话停在处理中的请求会拿到空连接。
+	if a.rdb != nil {
+		if err := a.rdb.Close(); err != nil {
+			a.log.Warn("关闭 Redis 失败", "err", err.Error())
+		}
+	}
+	closeDB(a.db)
+	a.log.Info("服务已关闭")
+	return nil
+}
+
+// closeDB 关闭数据库连接池，nil 时安全返回。
+func closeDB(db *gorm.DB) {
+	if db == nil {
+		return
+	}
+	sqlDB, err := db.DB()
+	if err != nil {
+		return
+	}
+	_ = sqlDB.Close()
+}

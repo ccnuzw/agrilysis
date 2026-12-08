@@ -1,0 +1,8 @@
+# 本地开发产物不进构建上下文（config.local.yaml 里有连接串和口令）。
+.dockerignore
+
+bin/
+data/
+configs/*.local.yaml
+*.log
+*.test

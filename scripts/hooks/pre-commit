@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# 提交前跑与 CI 相同的增量检查。
+#
+# 不要用 --no-verify 跳过：跳过之后只会得到「本地绿、CI 红」。钩子报什么就修什么；
+# 确认是钩子本身坏了，停下来找维护者，而不是绕过它。
+set -uo pipefail
+
+# git 在钩子里会设置 GIT_DIR / GIT_WORK_TREE / GIT_PREFIX。在 linked worktree 中，
+# 它们会让子目录里的 git 命令把子目录当工作树根，「增量」变成「全量」，误报一片。
+unset GIT_DIR GIT_WORK_TREE GIT_PREFIX
+
+ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
+cd "$ROOT" || exit 1
+
+exec bash scripts/check.sh
