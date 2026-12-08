@@ -45,7 +45,7 @@ if [ "$LIST_GUARDS" -eq 1 ]; then
   迁移只增（G7）   已发布的迁移未被修改 / 删除 / 改名
   色值守卫（V1）   web/src 里除 index.css 外不出现色值字面量
   动效守卫（V7）   动效参数引用 lib/motion 常量，不写数字字面量
-  技能锁（G11）     .claude/skills 下的 SKILL.md 与 skills-lock.json 一致
+  技能锁（G11）     .claude/skills 目录内全部文件与 skills-lock.json 一致
 EOF
   exit 0
 fi

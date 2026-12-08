@@ -2,108 +2,134 @@
   "version": 1,
   "skills": {
     "animate": {
-      "path": ".claude/skills/animate/SKILL.md",
-      "sha256": "b8ede161270458e6ae2e45e8a1985373515d4c63de5568ddb0f9012d7634356c"
+      "path": ".claude/skills/animate",
+      "files": 2,
+      "sha256": "7e2be075000beecaf857ef67a99bccc26b5fe20ee43a52b53a8db7758f7ad895"
     },
     "animate-expo": {
-      "path": ".claude/skills/animate-expo/SKILL.md",
-      "sha256": "9a01a91701e6563c67677dde6b66ab30f066a5341d42c21a90ba51d99679274a"
+      "path": ".claude/skills/animate-expo",
+      "files": 2,
+      "sha256": "83879713a792d9e1b9e25287f4d59f066ed108f3f5baf5f3dd7fdc4c55e55ece"
     },
     "animation-performance": {
-      "path": ".claude/skills/animation-performance/SKILL.md",
-      "sha256": "ceb9dd3fe912615830f725a0120ccf8d012d15a6218001a5cd6c15d38e39a957"
+      "path": ".claude/skills/animation-performance",
+      "files": 1,
+      "sha256": "d10b128326f65042582cae87149897331957bdb1efe95d34de2044fce127768d"
     },
     "animation-vocabulary": {
-      "path": ".claude/skills/animation-vocabulary/SKILL.md",
-      "sha256": "40d2b27adfdfeb0570a9f20e7d0255109d9233c50603878bcd0dcd04c923fd94"
+      "path": ".claude/skills/animation-vocabulary",
+      "files": 1,
+      "sha256": "6ac7c5c1cc9a674dc7c3555634bb0090b6b1610ed45047eaf9b5be13220ef339"
     },
     "apple-design": {
-      "path": ".claude/skills/apple-design/SKILL.md",
-      "sha256": "77bb63b7043bb93aca2ff4ab040c249484eef35682bb6ff7163433c31d30adc7"
+      "path": ".claude/skills/apple-design",
+      "files": 1,
+      "sha256": "79b75afd2538d394256f38f54b6b3815bb8e26bd5e3b33dbef8e858fd8ecbebf"
     },
     "architecture-engineer": {
-      "path": ".claude/skills/architecture-engineer/SKILL.md",
-      "sha256": "aa06198d4ca4c2f47b26e5c0b773980d2058d1f48822b54d58093cc0664ad166"
+      "path": ".claude/skills/architecture-engineer",
+      "files": 1,
+      "sha256": "d748896d40cf72b76ac06e5434b9f4ecc2511c98a2a9fa32b7bfbc5b17cee81a"
     },
     "ask-sonner": {
-      "path": ".claude/skills/ask-sonner/SKILL.md",
-      "sha256": "39f3ee185b3aa2cf70a689052ff078953ce7ba5915ed7a9391d232e9d4dcf57f"
+      "path": ".claude/skills/ask-sonner",
+      "files": 2,
+      "sha256": "3b0a56217f25ec077cdd60e460fa0df0cd08d39d2d4abd6af24d104cdcb25967"
     },
     "banner-design": {
-      "path": ".claude/skills/banner-design/SKILL.md",
-      "sha256": "913d9c4b2a3b405d638d50131e0dd3fe2787c839423d79287b7858ac29255acc"
+      "path": ".claude/skills/banner-design",
+      "files": 2,
+      "sha256": "218cb6efb090e12c58e4bab0cd234c3b1818aefde7757beb4fbd7e1e8524e8d4"
     },
     "brand": {
-      "path": ".claude/skills/brand/SKILL.md",
-      "sha256": "6a450ee1a83a403d47cec2ede9030feb60a67a81fc425d2406e975339313bd44"
+      "path": ".claude/skills/brand",
+      "files": 18,
+      "sha256": "fc642addfea26dda98cc1e94d2a24304b531b4c6d4babc4f6074583fdbc9e52e"
     },
     "break-ui": {
-      "path": ".claude/skills/break-ui/SKILL.md",
-      "sha256": "e7eec1d70ac56a04255e9c0dbe98084ea3d544cc04aaad34f32c95d6fa9dff5e"
+      "path": ".claude/skills/break-ui",
+      "files": 2,
+      "sha256": "7cfa3cc21210099fa7ab9b2e7968b9f8674cac8f0f495240715f2561b0846883"
     },
     "ci-check": {
-      "path": ".claude/skills/ci-check/SKILL.md",
-      "sha256": "466e7d74ea0065bc6d3d01df0e1b34177f2eb890fa20b58d2e494ac872bce7a6"
+      "path": ".claude/skills/ci-check",
+      "files": 1,
+      "sha256": "3791e0066938ebe430daa691479a1e6c13b7b21b7a5e35232f66f3d0526a4cea"
     },
     "design": {
-      "path": ".claude/skills/design/SKILL.md",
-      "sha256": "84d0fb3d434f43472b08a699d71246ad281cb5dce78e29fdf05b2e3e65954514"
+      "path": ".claude/skills/design",
+      "files": 4,
+      "sha256": "67aacb853ff838b0fb41a2569daba219577139d81e6d8b098f851813ab217040"
     },
     "design-system": {
-      "path": ".claude/skills/design-system/SKILL.md",
-      "sha256": "655468bb723a6bc9d17fcb09a6a005e10e313d63b879f4d74fb2abdc3041ae3f"
+      "path": ".claude/skills/design-system",
+      "files": 27,
+      "sha256": "bdc9868522c04ea029afbb417dfcb454fea9465e6daf34f509e31b2667ecbf5b"
     },
     "emil-design-eng": {
-      "path": ".claude/skills/emil-design-eng/SKILL.md",
-      "sha256": "ffbe68e6007fb42cb8149f089b400a1ca007d59ba23e8948e2be4476f3175939"
+      "path": ".claude/skills/emil-design-eng",
+      "files": 1,
+      "sha256": "a993a1e593a9ac53e0c72b319ff4ef273dcfe17569a2da510fab68deb070e273"
     },
     "find-animation-opportunities": {
-      "path": ".claude/skills/find-animation-opportunities/SKILL.md",
-      "sha256": "d52a377819b84a71930f0c822cfe2849f40301605a2d5c7eccbfa3b257700df2"
+      "path": ".claude/skills/find-animation-opportunities",
+      "files": 1,
+      "sha256": "423427212a66d9d1ea2648399c9bd9d7fc7003c196e8c250f9578a8409abd184"
     },
     "improve-animations": {
-      "path": ".claude/skills/improve-animations/SKILL.md",
-      "sha256": "73962447464433476343e2c12cd08ab39cc99a9e5f3c118c5fb54ed897574ef6"
+      "path": ".claude/skills/improve-animations",
+      "files": 3,
+      "sha256": "a2195202b98259e09cd87dce0bdf7a2bee2c156aa03ed66d2d52e7b9d056be74"
     },
     "mobile-native": {
-      "path": ".claude/skills/mobile-native/SKILL.md",
-      "sha256": "888b7651d66d66dbac4e72b7c554638eb19bd971d686d6cbdf030a5ef3788f55"
+      "path": ".claude/skills/mobile-native",
+      "files": 1,
+      "sha256": "952dad47a2f9683f93f3afc47bf24b2d4fd11bbca60432667b18d76383fa07b2"
     },
     "pick-ui-library": {
-      "path": ".claude/skills/pick-ui-library/SKILL.md",
-      "sha256": "675fdce308683256ed617351a9b74d23457a5fbd0a562d9831b9c764b8c5e682"
+      "path": ".claude/skills/pick-ui-library",
+      "files": 1,
+      "sha256": "2fadb0aa9dc8d11763a161b4360993c70976c1092339e0f50f069481e9cda9f5"
     },
     "prototype": {
-      "path": ".claude/skills/prototype/SKILL.md",
-      "sha256": "bba39c955eb1871c5a02733976ceec5d0324198e0812e667604756489c89f7b9"
+      "path": ".claude/skills/prototype",
+      "files": 2,
+      "sha256": "3787e7b2e94c91fe0f80fa362d636c48c1b1fc93a817f71f347edd332a657c71"
     },
     "release": {
-      "path": ".claude/skills/release/SKILL.md",
-      "sha256": "b04c47cd54dae9db9543118f7ce7c397abb3a289e75a0a38f9165b64e26d39f6"
+      "path": ".claude/skills/release",
+      "files": 1,
+      "sha256": "abc98e4383e522c110ab4968c3e3d50ff851ef1c3183721a9db0e7873da16292"
     },
     "review-animations": {
-      "path": ".claude/skills/review-animations/SKILL.md",
-      "sha256": "6ff590d29e436766135aa3d137be1fac2a867165c7257fc315b189361f1873af"
+      "path": ".claude/skills/review-animations",
+      "files": 2,
+      "sha256": "50ba5cd273ab0def08d140fd1329319b23b42bd0165c8f67644c590d3b57bbc6"
     },
     "slides": {
-      "path": ".claude/skills/slides/SKILL.md",
-      "sha256": "2b90bdaf63f231919a01f4962f374ecd84af101a7e7545f8d9c68e049025accb"
+      "path": ".claude/skills/slides",
+      "files": 6,
+      "sha256": "fe6274bb368370025900da6ca8045c845e626a896109571a2a17d9f2d46f69ce"
     },
     "ui-design": {
-      "path": ".claude/skills/ui-design/SKILL.md",
-      "sha256": "a6d8edcf04868f55d22b91c9a2f8554f0121fe3efc6480ae142a085dbe0ad449"
+      "path": ".claude/skills/ui-design",
+      "files": 1,
+      "sha256": "894a7cac213245d411f250d4b8c1e816158d386bbdaf8551d02f2727b75402ee"
     },
     "ui-styling": {
-      "path": ".claude/skills/ui-styling/SKILL.md",
-      "sha256": "f8b6c3832d2af51f67b3932e3c4a79bcd8a8596cc61ce1547a686fc951e5c62d"
+      "path": ".claude/skills/ui-styling",
+      "files": 16,
+      "sha256": "480a1acc20bbd5d08e5d2c44e0e7d6eb66fe558c55ba371eca1cb5856435e704"
     },
     "ui-ux-pro-max": {
-      "path": ".claude/skills/ui-ux-pro-max/SKILL.md",
-      "sha256": "40a576d468bd72126b10063709baaa11e5d06840b68129000c3e19fdfda7d227"
+      "path": ".claude/skills/ui-ux-pro-max",
+      "files": 68,
+      "sha256": "290148962a7a8cdf87bf4056ff154993d87c14a48f3efd3a3f6477b6ca034405"
     },
     "write-swift": {
-      "path": ".claude/skills/write-swift/SKILL.md",
-      "sha256": "6c9bc90890b5473be3cc598c5728a36844b61d91d10b851b2a3d5a6469c5b8f9"
+      "path": ".claude/skills/write-swift",
+      "files": 1,
+      "sha256": "78880dc9f0e2ff5885642369301ba694fae126808c6f9da362948de466fb8969"
     }
   }
 }

@@ -49,7 +49,7 @@ CI 经常因为格式 / lint 挂掉返工，下面几条是硬约束：
   `--no-verify` / `commit -n` / 把 `core.hooksPath` 指空这类绕过 pre-commit 的命令。
 - **提交前跑 `bash scripts/check.sh`**（`--fix` 先自动格式化，`SKIP_TESTS=1` 跳过测试，可指定 `web` / `backend`），
   它按改动范围执行和 `.github/workflows/ci.yml` 相同的检查。全部通过再提交。
-- **改技能要更新锁**：改 `.claude/skills` 下任何 `SKILL.md`，同一提交里跑 `node scripts/skills-lock.mjs --write`，
+- **改技能要更新锁**：改 `.claude/skills` 下任何文件（含 data / scripts / references），同一提交里跑 `node scripts/skills-lock.mjs --write`，
   否则「技能锁（G11）」和 CI 的 `meta` job 会拦。
 - **不许跳过 git 钩子**：不用 `--no-verify`、`git commit -n`，不把 `core.hooksPath` 指空。钩子报什么修什么；确认是钩子本身坏了就停下来告诉用户。
 - **写 Go 就按限额写**：函数 ≤ 80 行、≤ 50 条语句、认知复杂度 ≤ 20。超了就拆函数，不加 `//nolint` 糊过去。

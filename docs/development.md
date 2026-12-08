@@ -162,7 +162,7 @@ cd web && bun run format:check && bun run typecheck && bun run lint && bun test 
 
 界面的对比度 / 断行 / 溢出由 CI 的 `ui` job 跑 `scripts/ui-check.mjs`；本地起好前端后跑同一脚本。
 
-改技能文件（`.claude/skills/*/SKILL.md`）后，先跑 `node scripts/skills-lock.mjs --write`，再跑
+改技能目录内任何文件（`.claude/skills/*`）后，先跑 `node scripts/skills-lock.mjs --write`，再跑
 `bash scripts/check.sh skills` 校验指纹。
 
 前端格式化只用仓库自带的 oxfmt（`bun run format`），不要用 Prettier 或编辑器自带格式化。

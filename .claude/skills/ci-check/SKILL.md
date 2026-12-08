@@ -14,7 +14,7 @@ CI（`.github/workflows/ci.yml`）有两个主 job：**backend**（golangci-lint
 2. **不许跳过钩子**：不用 `--no-verify` / `git commit -n`，不把 `core.hooksPath` 置空。被拦就修问题；确认钩子本身坏了再停下来问。
 3. **守卫步骤**：`check.sh` 里有六道 lint 查不到的守卫——handler 里不许 `c.JSON`（A6）、内部包不许 `fmt.Print*`（E9）、
    已发布迁移只能新增（G7）、`web/src` 里除 `index.css` 外不许写色值（V1）、动效参数不许写数字（V7）、
-   `.claude/skills` 与 `skills-lock.json` 一致（G11）。
+   `.claude/skills` 目录内文件与 `skills-lock.json` 一致（G11）。
    看清单：`bash scripts/check.sh --list-guards`。
 4. **CHANGELOG**：开发时不改 `CHANGELOG.md` 与 `VERSION`，发版时统一整理（G9）。
 5. **本地门禁已对齐 CI**：`check.sh` 跑 `go mod tidy -diff` 与 `go test -race`；迁移冒烟需要库，

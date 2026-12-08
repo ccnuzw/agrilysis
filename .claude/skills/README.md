@@ -12,7 +12,7 @@
 
 这三份是这一轮的落地成果，**升级技能时不要拿上游覆盖**。
 
-技能内容由 `skills-lock.json` 锁住（sha256）；改任何 `SKILL.md` 后跑
+技能目录内全部文件（含 data / scripts / references）由 `skills-lock.json` 锁住（sha256 聚合）；改任何文件后跑
 `node scripts/skills-lock.mjs --write`，否则 `check.sh` 的「技能锁（G11）」和 CI 的 `meta` job 会拦。
 
 ## 技能与仓库硬规则的优先级
