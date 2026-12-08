@@ -115,7 +115,8 @@ func (s *UserService) SetStatus(ctx context.Context, actorID uint64, actorRole s
 	if !canManageUser(actorRole, target.Role) {
 		return nil, errcode.ErrForbidden
 	}
-	if target.Role == model.RoleSuperAdmin && status == model.UserStatusDisabled {
+	// 只有把一个仍在使用的超管停用时才需要检查数量；重复停用一个已停用账号不触发。
+	if target.Role == model.RoleSuperAdmin && target.Status == model.UserStatusActive && status == model.UserStatusDisabled {
 		if err := s.ensureNotLastSuperAdmin(ctx); err != nil {
 			return nil, err
 		}
