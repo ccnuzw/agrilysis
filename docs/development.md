@@ -182,7 +182,7 @@ docs: 更新部署说明
 
 - 推送到 `master` 和每个 PR：CI 跑后端（`golangci-lint` 增量 + 构建 + `go test -race`）与前端（格式 + 类型 + lint + 测试 + 构建）。
 - 数据库迁移只能向前：最近一个 `v*` 标签里已有的迁移文件不能修改、删除或改名，CI 会拦。
-- 推 `v*` 标签时，CI 先校验标签、`VERSION`、`CHANGELOG.md` 是否一致，再构建镜像、创建 Release。
+- 推 `v*` 标签时，CI 先校验标签、`VERSION`、`CHANGELOG.md` 是否一致，再构建并推送 GHCR 镜像（`ghcr.io/ccnuzw/agrilysis-backend`、`ghcr.io/ccnuzw/agrilysis-web`，标签为 `vX.Y.Z` 与 `latest`），最后创建 GitHub Release。
 - 发版时先整理 `CHANGELOG.md` 段落、改 `VERSION`、一起提交，再打标签。
 
 ## 相关文档
