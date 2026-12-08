@@ -46,7 +46,7 @@ export function AppShell() {
   const current = navItems.find((item) => item.to === pathname) ?? navItems[0];
 
   return (
-    <div className="min-h-dvh bg-background">
+    <div className="min-h-dvh bg-background md:flex">
       {/* 窄屏遮罩：点空白处关闭抽屉 */}
       {navOpen && (
         <button
@@ -60,7 +60,7 @@ export function AppShell() {
       <aside
         className={cn(
           "fixed inset-y-0 left-0 z-40 flex w-60 flex-col border-r border-sidebar-border bg-sidebar",
-          "transition-transform duration-200 ease-out md:static md:translate-x-0",
+          "transition-transform duration-200 ease-out md:sticky md:top-0 md:h-dvh md:shrink-0 md:self-start md:translate-x-0",
           navOpen ? "translate-x-0" : "-translate-x-full",
         )}
       >
@@ -111,7 +111,7 @@ export function AppShell() {
         </div>
       </aside>
 
-      <div className="flex min-w-0 flex-col md:pl-60">
+      <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-border/70 bg-background/80 px-4 backdrop-blur-xl">
           <Button
             variant="ghost"
