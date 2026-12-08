@@ -19,6 +19,7 @@ import (
 
 	"github.com/ccnuzw/agrilysis/internal/cache"
 	"github.com/ccnuzw/agrilysis/internal/config"
+	"github.com/ccnuzw/agrilysis/internal/middleware"
 	"github.com/ccnuzw/agrilysis/internal/pkg/logger"
 	"github.com/ccnuzw/agrilysis/internal/pkg/ratelimit"
 	"github.com/ccnuzw/agrilysis/internal/pkg/secret"

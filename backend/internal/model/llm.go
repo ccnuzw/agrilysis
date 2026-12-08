@@ -55,6 +55,7 @@ type UpdateLLMProviderReq struct {
 	// Enabled 表示是否启用。
 	Enabled *bool `json:"enabled" label:"启用"`
 }
+
 // LLMTestResult 是供应商测试结果；部分成功也返回，由界面展示每一步。
 type LLMTestResult struct {
 	// ModelsOK 表示模型列表拉取成功。

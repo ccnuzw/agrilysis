@@ -178,6 +178,82 @@ export function ProfilePage() {
           </div>
         </CardContent>
       </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-[0.9rem]">编辑资料</CardTitle>
+          <CardDescription className="text-[0.75rem]">
+            昵称会显示在账号信息里，最长 32 个字符。
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form className="flex flex-col gap-2 sm:flex-row sm:items-end" onSubmit={saveNickname}>
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+              <Label htmlFor="nickname" className="text-[0.78rem]">
+                昵称
+              </Label>
+              <Input
+                id="nickname"
+                value={nickname}
+                onChange={(event) => setNickname(event.target.value)}
+                maxLength={32}
+              />
+            </div>
+            <Button type="submit" size="sm" disabled={savingNickname}>
+              {savingNickname ? "保存中…" : "保存昵称"}
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-[0.9rem]">修改密码</CardTitle>
+          <CardDescription className="text-[0.75rem]">
+            修改后旧令牌立即失效，其他设备需要重新登录；当前页面会自动换成新令牌。
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form className="flex flex-col gap-3" onSubmit={savePassword}>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="old-password" className="text-[0.78rem]">
+                原密码
+              </Label>
+              <Input
+                id="old-password"
+                type="password"
+                autoComplete="current-password"
+                value={oldPassword}
+                onChange={(event) => setOldPassword(event.target.value)}
+                required
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="new-password" className="text-[0.78rem]">
+                新密码（8-64 位）
+              </Label>
+              <Input
+                id="new-password"
+                type="password"
+                autoComplete="new-password"
+                value={newPassword}
+                onChange={(event) => setNewPassword(event.target.value)}
+                minLength={8}
+                maxLength={64}
+                required
+              />
+            </div>
+            <Button
+              type="submit"
+              size="sm"
+              className="self-start"
+              disabled={savingPassword || oldPassword === "" || newPassword.length < 8}
+            >
+              {savingPassword ? "修改中…" : "修改密码"}
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
     </div>
   );
 }
