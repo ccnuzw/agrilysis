@@ -86,4 +86,5 @@ bash scripts/install-hooks.sh  # 装一次 git hook
 
 ## 许可
 
-私有项目，未声明开源许可。
+本项目原创代码以 [Apache License 2.0](LICENSE) 发布，版权声明见 [NOTICE](NOTICE)。
+第三方技能、字体、图标与依赖不适用该许可证，见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
