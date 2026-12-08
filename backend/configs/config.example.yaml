@@ -47,6 +47,12 @@ auth:
   access_ttl: 24h
   # 签发者标识，校验时比对，避免拿别的系统的令牌混进来。
   issuer: agrilysis
+  # 登录/注册限流：IP 维度在中间件，用户名维度在 service。
+  rate_limit:
+    enabled: true
+    window: 5m
+    max_attempts: 10
+    block_duration: 15m
 
 log:
   # debug / info / warn / error

@@ -19,7 +19,10 @@ import (
 
 	"github.com/ccnuzw/agrilysis/internal/cache"
 	"github.com/ccnuzw/agrilysis/internal/config"
+	"github.com/ccnuzw/agrilysis/internal/middleware"
 	"github.com/ccnuzw/agrilysis/internal/pkg/logger"
+	"github.com/ccnuzw/agrilysis/internal/pkg/ratelimit"
+	"github.com/ccnuzw/agrilysis/internal/pkg/secret"
 	"github.com/ccnuzw/agrilysis/internal/repository"
 	"github.com/ccnuzw/agrilysis/internal/router"
 	"github.com/ccnuzw/agrilysis/internal/service"
@@ -67,11 +70,20 @@ func New(cfg *config.Config) (*App, error) {
 		repoDB = repository.NewDB(db)
 	}
 
+	authLimiter := newAuthLimiter(cfg.Auth.RateLimit, rdb)
+	authSvc, accountSvc, userAdminSvc := newUserServices(repoDB, cfg.Auth, authLimiter)
+	llmSvc := newLLMService(repoDB, cfg.Auth.Secret)
+
 	engine := router.New(router.Deps{
-		Logger:    log,
-		Config:    cfg,
-		Readiness: newReadiness(repoDB, rdb),
-		Auth:      newAuthService(repoDB, cfg.Auth),
+		Logger:      log,
+		Config:      cfg,
+		Readiness:   newReadiness(repoDB, rdb),
+		Auth:        authSvc,
+		Account:     accountSvc,
+		UserAdmin:   userAdminSvc,
+		LLM:         llmSvc,
+		AuthStore:   newAuthStore(repoDB),
+		AuthLimiter: authLimiter,
 	})
 
 	srv := &http.Server{
@@ -103,16 +115,47 @@ func newReadiness(repoDB *repository.DB, rdb *redis.Client) *service.ReadinessSe
 	)
 }
 
-// newAuthService 组装认证服务；没有数据库时返回 nil，鉴权路由不注册。
-func newAuthService(repoDB *repository.DB, cfg config.Auth) *service.AuthService {
+// newUserServices 组装认证、账号自助与用户管理服务；没有数据库时全部返回 nil，相关路由不注册。
+func newUserServices(repoDB *repository.DB, cfg config.Auth, limiter service.Limiter) (*service.AuthService, *service.AccountService, *service.UserService) {
+	if repoDB == nil {
+		return nil, nil, nil
+	}
+	repo := repository.NewUserRepo(repoDB)
+	opts := service.AuthOptions{
+		Secret:  cfg.Secret,
+		TTL:     cfg.AccessTTL,
+		Issuer:  cfg.Issuer,
+		Limiter: limiter,
+	}
+	return service.NewAuthService(repo, opts), service.NewAccountService(repo, opts), service.NewUserService(repo)
+}
+
+// newAuthStore 返回鉴权中间件使用的用户状态仓储；没有数据库时返回 nil，只验签。
+func newAuthStore(repoDB *repository.DB) middleware.UserStateStore {
 	if repoDB == nil {
 		return nil
 	}
-	return service.NewAuthService(repository.NewUserRepo(repoDB), service.AuthOptions{
-		Secret: cfg.Secret,
-		TTL:    cfg.AccessTTL,
-		Issuer: cfg.Issuer,
-	})
+	return repository.NewUserRepo(repoDB)
+}
+
+// newLLMService 组装 LLM 管理服务；没有数据库时返回 nil。
+// 供应商密钥用主密钥派生出的 AES-256 密钥加密后落库，密钥本身不进数据库。
+func newLLMService(repoDB *repository.DB, masterSecret string) *service.LLMService {
+	if repoDB == nil {
+		return nil
+	}
+	return service.NewLLMService(repository.NewLLMProviderRepo(repoDB), secret.DeriveKey(masterSecret))
+}
+
+// newAuthLimiter 按配置构造限流器：Redis 可用时跨实例共享，否则进程内。
+func newAuthLimiter(cfg config.RateLimit, rdb *redis.Client) middleware.Limiter {
+	if !cfg.Enabled {
+		return nil
+	}
+	if rdb != nil {
+		return ratelimit.NewRedis(rdb, cfg.Window, cfg.MaxAttempts)
+	}
+	return ratelimit.NewMemory(cfg.Window, cfg.MaxAttempts)
 }
 
 // Run 启动 HTTP 服务并阻塞，收到 SIGINT / SIGTERM 后优雅关闭。

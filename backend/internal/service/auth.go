@@ -42,6 +42,11 @@ type UserRepository interface {
 	TouchLogin(ctx context.Context, id uint64, at time.Time) error
 }
 
+// Limiter 是登录/注册按用户名限流所需的能力，与 pkg/ratelimit.Limiter 同形。
+type Limiter interface {
+	Allow(ctx context.Context, key string) (bool, time.Duration, error)
+}
+
 // AuthOptions 是签发令牌所需的参数。
 type AuthOptions struct {
 	// Secret 是 HS256 密钥，至少 32 字节。
@@ -50,6 +55,8 @@ type AuthOptions struct {
 	TTL time.Duration
 	// Issuer 是本系统的签发者标识。
 	Issuer string
+	// Limiter 可选：按用户名限制登录/注册尝试次数。
+	Limiter Limiter
 }
 
 // LoginResult 是注册 / 登录成功后返回的数据。
@@ -82,6 +89,9 @@ func (s *AuthService) Register(ctx context.Context, username, password, nickname
 	if err := validateUsername(name); err != nil {
 		return nil, errcode.ErrBadRequest.WithMsg(err.Error())
 	}
+	if err := checkLimit(ctx, s.opts.Limiter, "auth:register:"+name); err != nil {
+		return nil, err
+	}
 	if err := validatePassword(password); err != nil {
 		return nil, errcode.ErrWeakPassword.WithMsg(err.Error())
 	}
@@ -100,6 +110,8 @@ func (s *AuthService) Register(ctx context.Context, username, password, nickname
 		PasswordHash: string(hash),
 		Nickname:     nick,
 		Status:       model.UserStatusActive,
+		Role:         model.RoleUser,
+		TokenVersion: 1,
 	}
 	if err := s.users.Create(ctx, u); err != nil {
 		if errors.Is(err, model.ErrConflict) {
@@ -114,7 +126,11 @@ func (s *AuthService) Register(ctx context.Context, username, password, nickname
 //
 // 用户不存在与密码错误返回同一个错误：区分它们等于告诉攻击者「这个账号存在」。
 func (s *AuthService) Login(ctx context.Context, username, password string) (*LoginResult, error) {
-	u, err := s.users.GetByUsername(ctx, normalizeUsername(username))
+	name := normalizeUsername(username)
+	if err := checkLimit(ctx, s.opts.Limiter, "auth:login:"+name); err != nil {
+		return nil, err
+	}
+	u, err := s.users.GetByUsername(ctx, name)
 	if err != nil {
 		if errors.Is(err, model.ErrNotFound) {
 			return nil, errcode.ErrInvalidCredentials
@@ -151,15 +167,22 @@ func (s *AuthService) Profile(ctx context.Context, userID uint64) (*model.User, 
 
 // issue 按当前时间签发令牌。
 func (s *AuthService) issue(u *model.User) (*LoginResult, error) {
+	return issueToken(s.opts, u)
+}
+
+// issueToken 用给定参数为群众签发令牌；认证与改密码后重新签发共用这一处。
+func issueToken(opts AuthOptions, u *model.User) (*LoginResult, error) {
 	now := time.Now()
 	claims := token.Claims{
 		UserID:    u.ID,
 		Username:  u.Username,
-		Issuer:    s.opts.Issuer,
+		Role:      u.Role,
+		Version:   u.TokenVersion,
+		Issuer:    opts.Issuer,
 		IssuedAt:  now.Unix(),
-		ExpiresAt: now.Add(s.opts.TTL).Unix(),
+		ExpiresAt: now.Add(opts.TTL).Unix(),
 	}
-	raw, err := token.Sign(s.opts.Secret, claims)
+	raw, err := token.Sign(opts.Secret, claims)
 	if err != nil {
 		return nil, fmt.Errorf("签发令牌失败: %w", err)
 	}
@@ -168,6 +191,18 @@ func (s *AuthService) issue(u *model.User) (*LoginResult, error) {
 		ExpiresAt: time.Unix(claims.ExpiresAt, 0),
 		User:      u,
 	}, nil
+}
+
+// checkLimit 询问限流器是否放行；限流器不可用时放行，避免依赖故障挡住正常登录。
+func checkLimit(ctx context.Context, limiter Limiter, key string) error {
+	if limiter == nil {
+		return nil
+	}
+	allowed, _, err := limiter.Allow(ctx, key)
+	if err != nil || allowed {
+		return nil
+	}
+	return errcode.ErrTooManyRequests
 }
 
 // normalizeUsername 统一成小写并去空白：登录名不区分大小写，避免「Admin」和「admin」是两个号。

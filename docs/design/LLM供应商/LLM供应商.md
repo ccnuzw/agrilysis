@@ -2,7 +2,7 @@
 
 > 范围：定义 `agent/llm` 的 Provider 契约、第一版 OpenAI 兼容实现、错误/重试/流式与观测边界；不含 prompt 管理、工具执行与 RAG。
 > 配套：[目标架构](../目标架构/目标架构.md) D3/D6、`backend/internal/`、`backend/configs/config.example.yaml`。
-> 日期：2026-12-08。状态：**草案**。
+> 日期：2026-12-09。状态：**一期已实现**。
 
 ---
 
@@ -18,11 +18,11 @@
 | --- | ---- | ------ |
 | D1  | Provider 只做一次模型调用的传输 | 不负责 prompt 拼装、工具执行、会话存储；这些在 Agent 编排层 |
 | D2  | 第一版走 OpenAI 兼容 HTTP | 覆盖 OpenAI / DeepSeek / Qwen 等兼容端点；不引 SDK，用 `net/http` + `encoding/json` |
-| D3  | 单供应商、服务端配置 | Provider、base_url、model、超时、重试全部来自配置；密钥只走 `APP_LLM_API_KEY` |
+| D3  | 多配置、管理端维护 | 供应商配置落 `llm_providers` 表；API Key 用 `auth.secret` 派生的 AES-256-GCM 密钥加密落库，接口只回 `has_api_key` |
 | D4  | 统一请求/响应类型 | 支持 system/user/assistant/tool 消息、tool 定义与 tool_call、usage 统计；同时支持非流式与流式 |
 | D5  | 错误分类后再翻译 | 供应商错误折成 `30001–30006`；429/5xx/超时有限重试，4xx 不重试，流式已开始不重试 |
 | D6  | 成本可观测 | 每次调用记录 provider/model/latency/tokens/估算成本/request_id；默认不记录 prompt 正文 |
-| D7  | 预算在编排层执行 | Provider 只返回 usage；按用户/按天的预算与用量落库由上层做 |
+| D7  | 预算在编排层执行（二期） | Provider 只返回 usage；按用户/按天的预算与用量落库留给 Agent 接入时实现 |
 | D8  | 安全边界写死 | base_url 只能来自服务端配置；限制响应体大小；密钥不落库、不回传、不进日志 |
 | D9  | 测试不依赖外网 | 单测用 fake Provider；兼容层用 `httptest.Server` 覆盖成功、429、超时、坏 JSON、流式分片 |
 
@@ -116,26 +116,8 @@ type Usage struct {
 
 - **第一版**：`openai-compatible`。请求 `POST {base_url}/chat/completions`，Bearer `API key`。
 - **适配点**：不同供应商的字段差异（如 `max_tokens` vs `max_completion_tokens`）收敛在适配器内部，不泄漏给编排层。
-- **配置**：
-
-```yaml
-llm:
-  enabled: false
-  provider: openai-compatible
-  base_url: https://api.deepseek.com/v1
-  api_key: ""            # 只允许 APP_LLM_API_KEY 注入
-  model: deepseek-chat
-  timeout: 60s
-  max_retries: 2
-  max_tokens: 4096
-  temperature: 0.2
-  max_response_bytes: 1048576
-  pricing:
-    input_per_1m_usd: 0
-    output_per_1m_usd: 0
-```
-
-- `enabled=false` 时不构造 Provider；依赖它的功能显式报 `30001`，不静默降级到假回答。
+- **配置来源**：供应商、根地址、默认模型、协议与密钥由管理端写入 `llm_providers`；运行时超时 30s、重试 1 次、单次最大 1024 token。`enabled=false` 时依赖它的功能显式报 `30001`，不静默降级到假回答。
+- **管理界面**：`/admin/llm` 提供增删改查、实时模型列表、连通性/模型可用性/工具调用三步测试；测试结果只返回成功标记、耗时与脱敏后的结论。
 
 ### 3.4 错误、重试与超时
 
@@ -162,7 +144,7 @@ llm:
 
 ### 3.6 安全
 
-- API key 只从 `APP_LLM_API_KEY` 读取；不写 `config.example.yaml`、不返回前端、不进日志、不存数据库。
+- API key 只在新增/修改时从前端提交一次，用 AES-256-GCM 加密后落库；接口只返回 `has_api_key`，不返回明文或密文，也不进日志。
 - `base_url` 只允许服务端配置；若将来支持用户自带端点，必须做域名白名单与私网地址拦截（SSRF）。
 - 响应体读取加 `max_response_bytes` 上限，避免异常大响应打爆内存。
 - 强制 HTTPS；本地调试允许 `http://127.0.0.1` 走显式开关。
@@ -174,11 +156,23 @@ llm:
 
 ### 4.1 对外接口
 
-本设计不新增前端 API；Provider 只被 Agent 编排层调用。前端 SSE 契约在「异步与推送」设计里定。
+管理端接口（均需 admin / super_admin）：
 
-### 4.2 新增配置
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/v1/admin/llm/providers` | 配置列表 |
+| POST | `/api/v1/admin/llm/providers` | 新增配置 |
+| PATCH | `/api/v1/admin/llm/providers/:id` | 修改配置；空 API Key 表示保留 |
+| DELETE | `/api/v1/admin/llm/providers/:id` | 删除配置 |
+| GET | `/api/v1/admin/llm/providers/:id/models` | 实时拉取模型 |
+| POST | `/api/v1/admin/llm/providers/:id/test` | 模型列表 + 对话 + 工具调用测试 |
 
-见 3.3；同时需要在 `backend/README.md` 的配置表中登记，并补 `APP_LLM_API_KEY` 的部署说明。
+Provider 本身只被 Agent 编排层调用；前端 SSE 契约在「异步与推送」设计里单独定。
+
+### 4.2 数据与配置
+
+新增表 `llm_providers`（迁移 `0004_create_llm_providers.sql`）：名称、协议、根地址、加密 API Key、默认模型、启用状态。
+不新增 LLM 的 YAML 配置；加密主密钥来自 `auth.secret`，轮换它会让已存密钥无法解密，部署文档已注明。
 
 ### 4.3 新增错误码
 
@@ -214,6 +208,6 @@ backend/internal/agent/llm/
 | --- | ---- | ---- |
 | Q1  | 第一家供应商与模型（目标架构 Q3） | 待确认 |
 | Q2  | 单次/每月预算上限与超限行为 | 待确认 |
-| Q3  | 第一版是否需要 tool calling，还是先纯文本 | 待确认 |
+| Q3  | 第一版是否需要 tool calling，还是先纯文本 | 已确认（2026-12-09，第一版支持） |
 | Q4  | 价格表来源与更新频率 | 待确认 |
 | Q5  | 排障时是否允许记录脱敏后的 prompt | 待确认 |

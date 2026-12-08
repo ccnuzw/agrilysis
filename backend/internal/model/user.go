@@ -10,6 +10,26 @@ const (
 	UserStatusDisabled int16 = 0
 )
 
+// 用户角色取值。
+const (
+	// RoleSuperAdmin 是超级管理员：可管理所有用户与角色。
+	RoleSuperAdmin = "super_admin"
+	// RoleAdmin 是管理员：可管理普通用户，不能管理管理员或超级管理员。
+	RoleAdmin = "admin"
+	// RoleUser 是普通用户。
+	RoleUser = "user"
+)
+
+// IsValidRole 判断角色是否在允许的枚举内。
+func IsValidRole(role string) bool {
+	return role == RoleSuperAdmin || role == RoleAdmin || role == RoleUser
+}
+
+// IsAdminRole 判断角色是否具备管理端访问资格。
+func IsAdminRole(role string) bool {
+	return role == RoleSuperAdmin || role == RoleAdmin
+}
+
 // User 是登录账号。
 //
 // 只存密码哈希，任何场景都不存、不返回明文；JSON 里也不带 password_hash（json:"-"）。
@@ -24,6 +44,12 @@ type User struct {
 	Nickname string `gorm:"size:64;comment:昵称" json:"nickname"`
 	// Status 是状态：1 正常，0 停用。
 	Status int16 `gorm:"default:1;comment:状态：1 正常，0 停用" json:"status"`
+	// Role 是角色：super_admin / admin / user。
+	Role string `gorm:"size:16;default:user;comment:角色：super_admin / admin / user" json:"role"`
+	// TokenVersion 是令牌版本，改密码、停用与退出所有设备时递增；不对外返回。
+	TokenVersion int64 `gorm:"default:1;comment:令牌版本，用于吊销旧令牌" json:"-"`
+	// PasswordChangedAt 是最近一次修改密码时间；不对外返回。
+	PasswordChangedAt *time.Time `gorm:"comment:最近一次修改密码时间" json:"-"`
 	// LastLoginAt 是最后登录时间，登录成功后刷新。
 	LastLoginAt *time.Time `gorm:"comment:最后登录时间" json:"last_login_at,omitempty"`
 }

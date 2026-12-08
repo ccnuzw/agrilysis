@@ -1,9 +1,11 @@
 import {
   ActivityIcon,
+  BotIcon,
   LayoutDashboardIcon,
   MenuIcon,
   PaletteIcon,
   UserRoundIcon,
+  UsersIcon,
   XIcon,
 } from "lucide-react";
 import { useState, Suspense } from "react";
@@ -14,6 +16,7 @@ import { ThemeSwitch } from "@/components/layout/theme-switch";
 import { Button } from "@/components/ui/button";
 import { version } from "@/constants/app";
 import { cn } from "@/lib/utils";
+import { useAuthStore } from "@/stores/auth";
 
 /** 一级导航。新增页面时在这里加一项，侧栏与顶栏标题自动跟上。 */
 const NAV = [
@@ -21,6 +24,12 @@ const NAV = [
   { to: "/design", label: "设计系统", hint: "token、组件与动效", icon: PaletteIcon },
   { to: "/status", label: "运行状态", hint: "前后端连通性", icon: ActivityIcon },
   { to: "/profile", label: "账号", hint: "登录与个人信息", icon: UserRoundIcon },
+] as const;
+
+/** 只有管理员与超级管理员可见的导航。 */
+const ADMIN_NAV = [
+  { to: "/admin/users", label: "用户管理", hint: "角色、状态与密码", icon: UsersIcon },
+  { to: "/admin/llm", label: "LLM 供应商", hint: "模型、连通性与工具调用", icon: BotIcon },
 ] as const;
 
 /**
@@ -31,7 +40,10 @@ const NAV = [
 export function AppShell() {
   const [navOpen, setNavOpen] = useState(false);
   const { pathname } = useLocation();
-  const current = NAV.find((item) => item.to === pathname) ?? NAV[0];
+  const role = useAuthStore((state) => state.user?.role);
+  const showAdmin = role === "admin" || role === "super_admin";
+  const navItems = showAdmin ? [...NAV, ...ADMIN_NAV] : NAV;
+  const current = navItems.find((item) => item.to === pathname) ?? navItems[0];
 
   return (
     <div className="min-h-dvh bg-background">
@@ -71,7 +83,7 @@ export function AppShell() {
         </div>
 
         <nav className="flex flex-1 flex-col gap-0.5 px-2 py-2">
-          {NAV.map((item) => (
+          {navItems.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}

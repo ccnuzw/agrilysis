@@ -63,6 +63,18 @@ type Redis struct {
 	DB int `mapstructure:"db"`
 }
 
+// RateLimit 是登录/注册限流配置。
+type RateLimit struct {
+	// Enabled 为假时关闭限流。
+	Enabled bool `mapstructure:"enabled"`
+	// Window 是计数窗口。
+	Window time.Duration `mapstructure:"window"`
+	// MaxAttempts 是窗口内允许的尝试次数。
+	MaxAttempts int `mapstructure:"max_attempts"`
+	// BlockDuration 是超限后的冷却时间。
+	BlockDuration time.Duration `mapstructure:"block_duration"`
+}
+
 // Auth 是登录与令牌配置。
 type Auth struct {
 	// Secret 是签发 JWT 的密钥，至少 32 字节。生产环境必须由环境变量注入。
@@ -71,6 +83,8 @@ type Auth struct {
 	AccessTTL time.Duration `mapstructure:"access_ttl"`
 	// Issuer 是签发者标识，校验时比对，避免拿别的系统的 token 混进来。
 	Issuer string `mapstructure:"issuer"`
+	// RateLimit 控制登录/注册限流。
+	RateLimit RateLimit `mapstructure:"rate_limit"`
 }
 
 // Log 是日志配置。
@@ -150,6 +164,10 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("auth.secret", "")
 	v.SetDefault("auth.access_ttl", "24h")
 	v.SetDefault("auth.issuer", "agrilysis")
+	v.SetDefault("auth.rate_limit.enabled", true)
+	v.SetDefault("auth.rate_limit.window", "5m")
+	v.SetDefault("auth.rate_limit.max_attempts", 10)
+	v.SetDefault("auth.rate_limit.block_duration", "15m")
 	v.SetDefault("log.level", "info")
 	v.SetDefault("log.format", "json")
 }

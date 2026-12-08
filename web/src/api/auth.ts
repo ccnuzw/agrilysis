@@ -10,6 +10,8 @@ export interface AuthUser {
   nickname: string;
   /** 状态：1 正常，0 停用。 */
   status: number;
+  /** 角色：super_admin / admin / user。 */
+  role: string;
   /** 最后登录时间；从未登录过时后端不返回。 */
   last_login_at?: string;
 }
@@ -40,6 +42,7 @@ export function mapAuthUser(raw: unknown): AuthUser {
     username: data?.username ?? "unknown",
     nickname: data?.nickname ?? "",
     status: data?.status ?? 0,
+    role: data?.role ?? "user",
     ...(data?.last_login_at ? { last_login_at: data.last_login_at } : {}),
   };
 }
@@ -105,4 +108,40 @@ export async function login(username: string, password: string): Promise<AuthSes
 export async function fetchProfile(): Promise<AuthUser> {
   const response = await http.get<Envelope<AuthUser>>("/auth/profile");
   return mapAuthUser(response.data);
+}
+
+/**
+ * 修改当前用户昵称。
+ *
+ * @param nickname 新昵称，最长 32 个字符
+ * @returns 更新后的用户
+ */
+export async function updateProfile(nickname: string): Promise<AuthUser> {
+  const response = await http.patch<Envelope<AuthUser>>("/auth/profile", { nickname });
+  return mapAuthUser(response.data);
+}
+
+/**
+ * 修改当前用户密码；成功后旧令牌立即失效，必须用返回的新令牌替换本地令牌。
+ *
+ * @param oldPassword 原密码
+ * @param newPassword 新密码
+ * @returns 使用新令牌版本签发的会话
+ */
+export async function changePassword(
+  oldPassword: string,
+  newPassword: string,
+): Promise<AuthSession> {
+  const response = await http.post<Envelope<AuthSession>>("/auth/password", {
+    old_password: oldPassword,
+    new_password: newPassword,
+  });
+  return mapAuthSession(response.data);
+}
+
+/**
+ * 吊销当前用户的全部令牌（退出所有设备）。
+ */
+export async function logoutAll(): Promise<void> {
+  await http.post("/auth/logout-all");
 }

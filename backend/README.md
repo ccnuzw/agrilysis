@@ -76,6 +76,10 @@ curl -s http://127.0.0.1:8080/api/v1/auth/profile \
 | `auth.secret`              | 空             | 令牌签名密钥，**至少 32 字节**；非 debug 环境必须注入     |
 | `auth.access_ttl`          | `24h`          | 访问令牌有效期                                           |
 | `auth.issuer`              | `agrilysis`         | 签发者标识，校验时比对                                   |
+| `auth.rate_limit.enabled`  | `true`         | 登录/注册限流开关                                        |
+| `auth.rate_limit.window`   | `5m`           | 限流计数窗口                                             |
+| `auth.rate_limit.max_attempts` | `10`       | 窗口内允许的尝试次数                                     |
+| `auth.rate_limit.block_duration` | `15m`   | 超限后的冷却时间                                         |
 | `log.level`                | `info`         | `debug` / `info` / `warn` / `error`                      |
 | `log.format`               | `json`         | `json` / `text`                                          |
 
@@ -93,6 +97,19 @@ curl -s http://127.0.0.1:8080/api/v1/auth/profile \
 | POST | `/api/v1/auth/register` | 否 | 注册并直接返回令牌（注册即登录）        |
 | POST | `/api/v1/auth/login`    | 否 | 登录，返回令牌与用户                    |
 | GET  | `/api/v1/auth/profile`  | 是 | 当前登录用户；需 `Authorization: Bearer <token>` |
+| PATCH | `/api/v1/auth/profile` | 是 | 修改当前用户昵称 |
+| POST | `/api/v1/auth/password` | 是 | 修改密码；返回新令牌，旧令牌全部失效 |
+| POST | `/api/v1/auth/logout-all` | 是 | 吊销当前用户全部令牌 |
+| GET  | `/api/v1/admin/users` | 管理员 | 分页查询用户，支持 `q` / `role` / `status` |
+| PATCH | `/api/v1/admin/users/:id/role` | 超管 | 修改角色 |
+| PATCH | `/api/v1/admin/users/:id/status` | 管理员 | 停用/启用用户 |
+| POST | `/api/v1/admin/users/:id/reset-password` | 管理员 | 重置密码并吊销该用户旧令牌 |
+| GET  | `/api/v1/admin/llm/providers` | 管理员 | LLM 供应商配置列表 |
+| POST | `/api/v1/admin/llm/providers` | 管理员 | 新增供应商配置 |
+| PATCH | `/api/v1/admin/llm/providers/:id` | 管理员 | 修改供应商配置 |
+| DELETE | `/api/v1/admin/llm/providers/:id` | 管理员 | 删除供应商配置 |
+| GET  | `/api/v1/admin/llm/providers/:id/models` | 管理员 | 实时拉取模型列表 |
+| POST | `/api/v1/admin/llm/providers/:id/test` | 管理员 | 测试连通性、模型可用性与工具调用 |
 
 `/health` 与 `/ready` 分开是刻意的：进程活着不代表能干活，依赖挂了要让负载均衡摘流量，
 而不是重启一个没问题的进程。新增接口时同步更新本表（G8）。
@@ -132,8 +149,22 @@ curl -s http://127.0.0.1:8080/api/v1/auth/profile \
 | `20002` | 用户名或密码不正确   | 401  |
 | `20003` | 账号已停用           | 403  |
 | `20004` | 密码不符合要求       | 400  |
+| `20005` | 原密码不正确         | 400  |
+| `20007` | 角色不合法           | 400  |
+| `20008` | 至少保留一个超级管理员 | 409  |
+| `30001` | LLM 尚未配置         | 500  |
+| `30002` | LLM 供应商鉴权失败   | 503  |
+| `30003` | LLM 供应商限流       | 503  |
+| `30004` | LLM 供应商超时       | 503  |
+| `30005` | LLM 响应无法解析     | 502  |
+| `30006` | LLM 额度已用完       | 429  |
+| `30007` | LLM 供应商暂不可用   | 503  |
 
 业务码从 `3xxxx` 起（A9）。已发布的数值不改。
+
+用户角色：`super_admin` / `admin` / `user`。**第一个注册的用户自动成为超级管理员**；
+管理员只能管理普通用户，超级管理员可管理所有用户，但系统始终保留至少一个正常状态的超级管理员。
+LLM 供应商的 API Key 用 `auth.secret` 派生出的 AES-256 密钥加密后落库，接口只返回 `has_api_key`。
 
 ## 目录
 

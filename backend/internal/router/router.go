@@ -9,6 +9,7 @@ import (
 	"github.com/ccnuzw/agrilysis/internal/config"
 	"github.com/ccnuzw/agrilysis/internal/handler"
 	"github.com/ccnuzw/agrilysis/internal/middleware"
+	"github.com/ccnuzw/agrilysis/internal/model"
 	"github.com/ccnuzw/agrilysis/internal/pkg/errcode"
 	"github.com/ccnuzw/agrilysis/internal/pkg/response"
 	"github.com/ccnuzw/agrilysis/internal/service"
@@ -24,6 +25,16 @@ type Deps struct {
 	Readiness *service.ReadinessService
 	// Auth 提供注册、登录与当前用户；为 nil 时（没配数据库）不注册鉴权路由。
 	Auth *service.AuthService
+	// Account 提供登录用户的自助管理。
+	Account *service.AccountService
+	// UserAdmin 提供管理端用户管理。
+	UserAdmin *service.UserService
+	// LLM 提供管理端 LLM 供应商配置。
+	LLM *service.LLMService
+	// AuthStore 供鉴权中间件校验 token_version、状态与角色；为 nil 时只验签。
+	AuthStore middleware.UserStateStore
+	// AuthLimiter 按 IP 限制登录/注册；为 nil 时跳过。
+	AuthLimiter middleware.Limiter
 }
 
 // New 构造 gin 引擎并注册全部路由。
@@ -56,16 +67,7 @@ func New(d Deps) *gin.Engine {
 		v1.GET("/ready", ready.Get)
 	}
 
-	// 鉴权：注册与登录是公开的，其余接口挂在 authed 分组下，由中间件校验令牌。
-	// 新增需要登录的接口，一律注册到 authed 上——这是默认值，别反过来。
-	if d.Auth != nil {
-		authHandler := handler.NewAuthHandler(d.Auth)
-		v1.POST("/auth/register", authHandler.Register)
-		v1.POST("/auth/login", authHandler.Login)
-
-		authed := v1.Group("", middleware.Auth(d.Config.Auth.Secret, d.Config.Auth.Issuer))
-		authed.GET("/auth/profile", authHandler.Profile)
-	}
+	registerAuthRoutes(v1, d)
 
 	// 找不到路由时也走统一响应：gin 默认返回纯文本，前端没法按 code 处理（A6）。
 	engine.NoRoute(func(c *gin.Context) {
@@ -78,6 +80,57 @@ func New(d Deps) *gin.Engine {
 	})
 
 	return engine
+}
+
+// registerAuthRoutes 注册公开鉴权接口、登录后自助接口与管理端分组。
+func registerAuthRoutes(v1 *gin.RouterGroup, d Deps) {
+	if d.Auth == nil {
+		return
+	}
+	authHandler := handler.NewAuthHandler(d.Auth)
+	rateLimited := middleware.RateLimit(d.AuthLimiter, "auth:ip")
+	v1.POST("/auth/register", rateLimited, authHandler.Register)
+	v1.POST("/auth/login", rateLimited, authHandler.Login)
+
+	authed := v1.Group("", middleware.Auth(d.Config.Auth.Secret, d.Config.Auth.Issuer, d.AuthStore))
+	authed.GET("/auth/profile", authHandler.Profile)
+	registerAccountRoutes(authed, d)
+	registerAdminRoutes(authed, d)
+}
+
+// registerAccountRoutes 注册登录用户的自助管理接口。
+func registerAccountRoutes(authed *gin.RouterGroup, d Deps) {
+	if d.Account == nil {
+		return
+	}
+	accountHandler := handler.NewAccountHandler(d.Account)
+	authed.PATCH("/auth/profile", accountHandler.UpdateProfile)
+	authed.POST("/auth/password", accountHandler.ChangePassword)
+	authed.POST("/auth/logout-all", accountHandler.LogoutAll)
+}
+
+// registerAdminRoutes 注册管理端接口；具体权限由 service 再按目标角色判断。
+func registerAdminRoutes(authed *gin.RouterGroup, d Deps) {
+	if d.UserAdmin == nil && d.LLM == nil {
+		return
+	}
+	admin := authed.Group("/admin", middleware.RequireRole(model.RoleAdmin, model.RoleSuperAdmin))
+	if d.UserAdmin != nil {
+		userAdminHandler := handler.NewUserAdminHandler(d.UserAdmin)
+		admin.GET("/users", userAdminHandler.List)
+		admin.PATCH("/users/:id/role", userAdminHandler.UpdateRole)
+		admin.PATCH("/users/:id/status", userAdminHandler.UpdateStatus)
+		admin.POST("/users/:id/reset-password", userAdminHandler.ResetPassword)
+	}
+	if d.LLM != nil {
+		llmHandler := handler.NewLLMHandler(d.LLM)
+		admin.GET("/llm/providers", llmHandler.List)
+		admin.POST("/llm/providers", llmHandler.Create)
+		admin.PATCH("/llm/providers/:id", llmHandler.Update)
+		admin.DELETE("/llm/providers/:id", llmHandler.Delete)
+		admin.GET("/llm/providers/:id/models", llmHandler.Models)
+		admin.POST("/llm/providers/:id/test", llmHandler.Test)
+	}
 }
 
 // ginMode 把配置里的模式转成 gin 常量。

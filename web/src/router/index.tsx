@@ -3,6 +3,7 @@ import { createBrowserRouter } from "react-router";
 
 import { AppShell } from "@/components/layout/app-shell";
 import { RequireAuth } from "@/components/layout/require-auth";
+import { RequireRole } from "@/components/layout/require-role";
 
 /** 页面按路由懒加载：首屏只加载当前页，业务页面变多后不会把首包撑大。 */
 const OverviewPage = lazy(() =>
@@ -14,6 +15,12 @@ const DesignSystemPage = lazy(() =>
 const StatusPage = lazy(() => import("@/pages/status").then((m) => ({ default: m.StatusPage })));
 const LoginPage = lazy(() => import("@/pages/login").then((m) => ({ default: m.LoginPage })));
 const ProfilePage = lazy(() => import("@/pages/profile").then((m) => ({ default: m.ProfilePage })));
+const AdminUsersPage = lazy(() =>
+  import("@/pages/admin/users").then((m) => ({ default: m.AdminUsersPage })),
+);
+const LLMProvidersPage = lazy(() =>
+  import("@/pages/admin/llm").then((m) => ({ default: m.LLMProvidersPage })),
+);
 const NotFoundPage = lazy(() =>
   import("@/pages/not-found").then((m) => ({ default: m.NotFoundPage })),
 );
@@ -40,6 +47,22 @@ export const router = createBrowserRouter([
           <RequireAuth>
             <ProfilePage />
           </RequireAuth>
+        ),
+      },
+      {
+        path: "admin/users",
+        element: (
+          <RequireRole roles={["admin", "super_admin"]}>
+            <AdminUsersPage />
+          </RequireRole>
+        ),
+      },
+      {
+        path: "admin/llm",
+        element: (
+          <RequireRole roles={["admin", "super_admin"]}>
+            <LLMProvidersPage />
+          </RequireRole>
         ),
       },
       { path: "*", element: <NotFoundPage /> },
