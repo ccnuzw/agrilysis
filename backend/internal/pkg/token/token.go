@@ -49,6 +49,10 @@ type Claims struct {
 	UserID uint64 `json:"uid"`
 	// Username 是登录名，便于日志定位。
 	Username string `json:"sub"`
+	// Role 是用户角色；服务端有用户仓储时以库里的最新角色为准。
+	Role string `json:"role,omitempty"`
+	// Version 是令牌版本，与服务端 users.token_version 比对，用于吊销旧令牌。
+	Version int64 `json:"ver,omitempty"`
 	// Issuer 是签发者标识。
 	Issuer string `json:"iss"`
 	// IssuedAt 是签发时间（Unix 秒）。

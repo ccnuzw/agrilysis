@@ -2,6 +2,7 @@ import { ThemeProvider } from "next-themes";
 import { useEffect } from "react";
 import { RouterProvider } from "react-router";
 
+import { fetchProfile } from "@/api/auth";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { router } from "@/router";
@@ -15,6 +16,9 @@ import { UNAUTHORIZED_EVENT } from "@/utils/requests";
  */
 export function App() {
   const signOut = useAuthStore((state) => state.signOut);
+  const token = useAuthStore((state) => state.token);
+  const user = useAuthStore((state) => state.user);
+  const setUser = useAuthStore((state) => state.setUser);
 
   // 请求层发现令牌失效时只广播事件，由这里清登录态：
   // 这样请求层不必知道路由与 store，也就不会和它们形成循环依赖。
@@ -27,6 +31,26 @@ export function App() {
       window.removeEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
     };
   }, [signOut]);
+
+  // 刷新页面后只有令牌、没有用户：拉一次资料，角色才能决定管理端入口是否显示。
+  useEffect(() => {
+    if (!token || user) {
+      return;
+    }
+    let alive = true;
+    fetchProfile()
+      .then((profile) => {
+        if (alive) {
+          setUser(profile);
+        }
+      })
+      .catch(() => {
+        // 请求层已经处理 10002（清令牌并广播）；这里不再重复跳转。
+      });
+    return () => {
+      alive = false;
+    };
+  }, [token, user, setUser]);
 
   return (
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>

@@ -11,6 +11,8 @@ const (
 	UserID = "user_id"
 	// Username 是登录用户名的键，由鉴权中间件写入，便于日志定位而不必再查库。
 	Username = "username"
+	// Role 是当前用户角色的键，由鉴权中间件写入，权限中间件读取。
+	Role = "role"
 	// BizCode 是业务错误码的键，由 response.Fail 写入，日志中间件读取（E7）。
 	BizCode = "biz_code"
 )

@@ -1,0 +1,74 @@
+package model
+
+// LLMProvider 是 LLM 供应商配置。
+//
+// API Key 只存密文，JSON 不返回；接口层用 HasAPIKey 告诉前端「是否已配置」。
+type LLMProvider struct {
+	BaseModel
+	// Name 是供应商配置名称，全局唯一。
+	Name string `gorm:"size:64;uniqueIndex:uniq_llm_providers_name;comment:配置名称" json:"name"`
+	// Protocol 是协议：openai / anthropic。
+	Protocol string `gorm:"size:16;comment:协议：openai / anthropic" json:"protocol"`
+	// BaseURL 是 API 根地址。
+	BaseURL string `gorm:"size:255;comment:API 根地址" json:"base_url"`
+	// APIKeyEncrypted 是 AES-GCM 加密后的密钥，不对外返回。
+	APIKeyEncrypted string `gorm:"column:api_key_encrypted;size:512;comment:加密后的 API Key" json:"-"`
+	// DefaultModel 是默认模型。
+	DefaultModel string `gorm:"size:128;comment:默认模型" json:"default_model"`
+	// Enabled 控制该配置是否可用。
+	Enabled bool `gorm:"default:true;comment:是否启用" json:"enabled"`
+	// HasAPIKey 是接口层计算字段，不落库。
+	HasAPIKey bool `gorm:"-" json:"has_api_key"`
+}
+
+// TableName 固定表名。
+func (LLMProvider) TableName() string { return "llm_providers" }
+
+// CreateLLMProviderReq 是新增供应商配置的请求。
+type CreateLLMProviderReq struct {
+	// Name 是配置名称。
+	Name string `json:"name" binding:"required" label:"名称"`
+	// Protocol 是协议：openai / anthropic。
+	Protocol string `json:"protocol" binding:"required" label:"协议"`
+	// BaseURL 是 API 根地址。
+	BaseURL string `json:"base_url" binding:"required" label:"根地址"`
+	// APIKey 是供应商密钥。
+	APIKey string `json:"api_key" binding:"required" label:"API Key"`
+	// DefaultModel 是默认模型。
+	DefaultModel string `json:"default_model" label:"默认模型"`
+	// Enabled 表示是否启用。
+	Enabled bool `json:"enabled"`
+}
+
+// UpdateLLMProviderReq 是修改供应商配置的请求；nil 字段表示不修改。
+type UpdateLLMProviderReq struct {
+	// Name 是配置名称。
+	Name *string `json:"name" label:"名称"`
+	// Protocol 是协议。
+	Protocol *string `json:"protocol" label:"协议"`
+	// BaseURL 是 API 根地址。
+	BaseURL *string `json:"base_url" label:"根地址"`
+	// APIKey 是新密钥；空串表示保留原密钥。
+	APIKey *string `json:"api_key" label:"API Key"`
+	// DefaultModel 是默认模型。
+	DefaultModel *string `json:"default_model" label:"默认模型"`
+	// Enabled 表示是否启用。
+	Enabled *bool `json:"enabled" label:"启用"`
+}
+// LLMTestResult 是供应商测试结果；部分成功也返回，由界面展示每一步。
+type LLMTestResult struct {
+	// ModelsOK 表示模型列表拉取成功。
+	ModelsOK bool `json:"models_ok"`
+	// ChatOK 表示基础对话成功。
+	ChatOK bool `json:"chat_ok"`
+	// ToolOK 表示模型成功发起了工具调用。
+	ToolOK bool `json:"tool_ok"`
+	// Model 是本次测试使用的模型。
+	Model string `json:"model"`
+	// ModelCount 是拉取到的模型数量。
+	ModelCount int `json:"model_count"`
+	// LatencyMS 是基础对话耗时。
+	LatencyMS int64 `json:"latency_ms"`
+	// Message 是失败原因或结论。
+	Message string `json:"message"`
+}

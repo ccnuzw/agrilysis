@@ -83,6 +83,12 @@ var (
 	ErrUserDisabled = New(20003, "账号已停用，请联系管理员", http.StatusForbidden)
 	// ErrWeakPassword 密码不符合要求。
 	ErrWeakPassword = New(20004, "密码不符合要求（8-64 位，且不超过 72 字节）", http.StatusBadRequest)
+	// ErrOldPasswordWrong 修改密码时原密码不正确。
+	ErrOldPasswordWrong = New(20005, "原密码不正确", http.StatusBadRequest)
+	// ErrInvalidRole 角色不在允许的枚举内。
+	ErrInvalidRole = New(20007, "角色不合法", http.StatusBadRequest)
+	// ErrLastSuperAdmin 不能移除最后一个超级管理员。
+	ErrLastSuperAdmin = New(20008, "至少需要保留一个超级管理员", http.StatusConflict)
 )
 
 // From 把任意错误转成业务错误。
@@ -99,3 +105,21 @@ func From(err error) *Error {
 	}
 	return ErrInternal.WithCause(err)
 }
+
+// LLM 供应商错误码（3xxxx）。已发布的数值不改（A9）。
+var (
+	// ErrLLMNotConfigured 表示没有可用的 LLM 供应商配置。
+	ErrLLMNotConfigured = New(30001, "LLM 尚未配置", http.StatusInternalServerError)
+	// ErrLLMAuth 表示供应商拒绝了 API Key。
+	ErrLLMAuth = New(30002, "LLM 供应商鉴权失败", http.StatusServiceUnavailable)
+	// ErrLLMRateLimited 表示供应商限流。
+	ErrLLMRateLimited = New(30003, "LLM 供应商请求过于频繁", http.StatusServiceUnavailable)
+	// ErrLLMTimeout 表示供应商超时。
+	ErrLLMTimeout = New(30004, "LLM 供应商响应超时", http.StatusServiceUnavailable)
+	// ErrLLMBadResponse 表示供应商返回无法解析的响应。
+	ErrLLMBadResponse = New(30005, "LLM 供应商返回了无法解析的响应", http.StatusBadGateway)
+	// ErrLLMBudgetExceeded 表示用户预算已用完。
+	ErrLLMBudgetExceeded = New(30006, "LLM 使用额度已用完", http.StatusTooManyRequests)
+	// ErrLLMUnavailable 表示供应商暂时不可用（5xx/网络错误）。
+	ErrLLMUnavailable = New(30007, "LLM 供应商暂时不可用", http.StatusServiceUnavailable)
+)

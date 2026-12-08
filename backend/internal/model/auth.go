@@ -20,3 +20,17 @@ type LoginReq struct {
 	// Password 是明文密码。
 	Password string `json:"password" binding:"required" label:"密码"`
 }
+
+// UpdateProfileReq 是修改个人资料的请求。
+type UpdateProfileReq struct {
+	// Nickname 是新的展示名，最长 32 个字符。
+	Nickname string `json:"nickname" binding:"max=32" label:"昵称"`
+}
+
+// ChangePasswordReq 是修改密码的请求。
+type ChangePasswordReq struct {
+	// OldPassword 是当前密码，用于证明本人操作。
+	OldPassword string `json:"old_password" binding:"required" label:"原密码"`
+	// NewPassword 是新密码，规则与注册一致。
+	NewPassword string `json:"new_password" binding:"required" label:"新密码"`
+}
