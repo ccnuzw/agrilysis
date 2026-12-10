@@ -4,6 +4,7 @@ import { toast } from "sonner";
 
 import { roleLabel } from "@/api/admin-users";
 import { changePassword, fetchProfile, logoutAll, updateProfile } from "@/api/auth";
+import { ModelPicker } from "@/components/models/model-picker";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -176,6 +177,18 @@ export function ProfilePage() {
               <span className="text-[0.78rem] text-muted-foreground">当前没有有效令牌</span>
             )}
           </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-[0.9rem]">模型偏好</CardTitle>
+          <CardDescription className="text-[0.75rem]">
+            从管理员已开放的模型里选一次，后续调用沿用；模型停用或下架时会提示重新选择。
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ModelPicker />
         </CardContent>
       </Card>
 

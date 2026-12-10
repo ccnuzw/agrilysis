@@ -143,3 +143,16 @@ cd .workbuddy/skills && ln -s ../../.claude/skills/<name> <name>
 ```
 
 `.workbuddy/` 已 gitignore，软链不进版本库；换机器时重建一次即可。
+
+## 让 Codex 自动发现
+
+Codex CLI 只扫 `.agents/skills`（和 `~/.agents/skills`），**不读 `.claude/skills`**；Claude Code 与 omp 反过来只认 `.claude/skills`。
+本目录用一条软链把两种根接起来，仓库根已有 `.agents/skills -> ../.claude/skills`：
+
+```bash
+ln -s ../.claude/skills .agents/skills
+```
+
+这条软链**进版本库**，clone 后即生效（Windows 需开启 symlink 支持）。技能内容仍只存在于 `.claude/skills/`，
+`skills-lock.json` 也仍只锁这一份，不要为 `.agents/` 另建锁——经软链改的仍是同一批文件，锁会照常拦住。
+验证：`codex debug prompt-input` 的 skill roots 里应出现 `.../.claude/skills`，且 `## Available skills` 列出 `design` 等本仓技能。

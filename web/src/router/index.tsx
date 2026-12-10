@@ -18,8 +18,13 @@ const ProfilePage = lazy(() => import("@/pages/profile").then((m) => ({ default:
 const AdminUsersPage = lazy(() =>
   import("@/pages/admin/users").then((m) => ({ default: m.AdminUsersPage })),
 );
-const LLMProvidersPage = lazy(() =>
-  import("@/pages/admin/llm").then((m) => ({ default: m.LLMProvidersPage })),
+const ModelProvidersPage = lazy(() =>
+  import("@/pages/admin/models").then((m) => ({ default: m.ModelProvidersPage })),
+);
+const ModelProviderDetailPage = lazy(() =>
+  import("@/pages/admin/model-provider-detail").then((m) => ({
+    default: m.ModelProviderDetailPage,
+  })),
 );
 const NotFoundPage = lazy(() =>
   import("@/pages/not-found").then((m) => ({ default: m.NotFoundPage })),
@@ -58,10 +63,18 @@ export const router = createBrowserRouter([
         ),
       },
       {
-        path: "admin/llm",
+        path: "admin/models",
         element: (
           <RequireRole roles={["admin", "super_admin"]}>
-            <LLMProvidersPage />
+            <ModelProvidersPage />
+          </RequireRole>
+        ),
+      },
+      {
+        path: "admin/models/:id",
+        element: (
+          <RequireRole roles={["admin", "super_admin"]}>
+            <ModelProviderDetailPage />
           </RequireRole>
         ),
       },

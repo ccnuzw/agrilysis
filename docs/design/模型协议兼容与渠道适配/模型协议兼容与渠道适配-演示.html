@@ -1,0 +1,1896 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>模型协议兼容与渠道适配 · 设计演示</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+    <style>
+      :root {
+        --radius: 0.625rem;
+        --background: 0 0% 100%;
+        --foreground: 240 10% 3.9%;
+        --card: 0 0% 100%;
+        --muted: 240 4.8% 95.9%;
+        --muted-foreground: 240 3.8% 46.1%;
+        --primary: 240 5.9% 10%;
+        --primary-foreground: 0 0% 98%;
+        --accent: 240 4.8% 95.9%;
+        --border: 240 5.9% 90%;
+        --ok: 5 150 105;
+        --bad: 220 38 38;
+        --warn: 180 83 9;
+        --info: 2 132 199;
+        --violet: 124 58 237;
+        color-scheme: light;
+      }
+      .dark {
+        --background: 240 10% 3.9%;
+        --foreground: 0 0% 98%;
+        --card: 240 10% 5.5%;
+        --muted: 240 3.7% 15.9%;
+        --muted-foreground: 240 5% 64.9%;
+        --primary: 0 0% 98%;
+        --primary-foreground: 240 5.9% 10%;
+        --accent: 240 3.7% 15.9%;
+        --border: 240 3.7% 17%;
+        --ok: 52 211 153;
+        --bad: 248 113 113;
+        --warn: 251 191 36;
+        --info: 56 189 248;
+        --violet: 167 139 250;
+        color-scheme: dark;
+      }
+      * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; }
+      body {
+        margin: 0;
+        font-family: Geist, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+        background: hsl(var(--background));
+        color: hsl(var(--foreground));
+        -webkit-font-smoothing: antialiased;
+        line-height: 1.55;
+      }
+      code, .mono { font-family: "Geist Mono", "SF Mono", Consolas, monospace; }
+      code { font-size: 0.92em; background: hsl(var(--muted)); padding: 1px 5px; border-radius: 5px; }
+      [data-lucide] { width: 1em; height: 1em; flex: none; }
+      h1, h2, h3, h4, p { margin: 0; }
+      button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
+      table { border-collapse: collapse; width: 100%; }
+      th { font-weight: 500; text-align: left; }
+      [hidden] { display: none !important; }
+      .muted { color: hsl(var(--muted-foreground)); }
+      .row { display: flex; align-items: center; gap: 8px; }
+      .wrapflex { flex-wrap: wrap; }
+      .spacer { margin-left: auto; }
+      .top {
+        position: sticky; top: 0; z-index: 30;
+        background: hsl(var(--background) / 0.92);
+        backdrop-filter: blur(8px);
+        border-bottom: 1px solid hsl(var(--border));
+      }
+      .top-in { max-width: 1160px; margin: 0 auto; padding: 0 20px; display: flex; align-items: center; gap: 16px; height: 56px; }
+      .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; white-space: nowrap; }
+      .logo { width: 28px; height: 28px; border-radius: 8px; background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); display: grid; place-items: center; }
+      .tabs { display: flex; gap: 2px; margin-left: 8px; overflow-x: auto; }
+      .tab {
+        height: 32px; padding: 0 12px; border-radius: 8px; font-size: 13px; font-weight: 500;
+        color: hsl(var(--muted-foreground)); white-space: nowrap; display: inline-flex; align-items: center; gap: 6px;
+        transition: background 0.15s, color 0.15s;
+      }
+      .tab:hover { background: hsl(var(--accent)); color: hsl(var(--foreground)); }
+      .tab[aria-selected="true"] { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); }
+      .btn { height: 32px; padding: 0 10px; border-radius: 8px; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; }
+      .btn:hover { background: hsl(var(--accent)); }
+      .btn-primary { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); }
+      .btn-primary:hover { background: hsl(var(--primary) / 0.9); }
+      .btn-outline { border: 1px solid hsl(var(--border)); }
+      .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+      .switch { width: 34px; height: 20px; border-radius: 999px; background: hsl(var(--border)); position: relative; transition: background 0.15s; }
+      .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform 0.15s; }
+      .switch[aria-checked="true"] { background: rgb(var(--violet)); }
+      .switch[aria-checked="true"]::after { transform: translateX(14px); }
+      .wrap { max-width: 1160px; margin: 0 auto; padding: 32px 20px 80px; }
+      .h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
+      .lead { margin-top: 10px; max-width: 820px; font-size: 15px; color: hsl(var(--muted-foreground)); }
+      .lead b { color: hsl(var(--foreground)); }
+      .sec { margin-top: 36px; }
+      .sec > h2 { font-size: 18px; font-weight: 600; }
+      .sec > .sub { margin: 4px 0 14px; max-width: 820px; font-size: 13.5px; color: hsl(var(--muted-foreground)); }
+      .card { border: 1px solid hsl(var(--border)); background: hsl(var(--card)); border-radius: var(--radius); padding: 16px; }
+      .grid { display: grid; gap: 12px; }
+      .g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      @media (max-width: 820px) { .g2, .g3 { grid-template-columns: 1fr; } .top-in { padding: 0 12px; } .wrap { padding: 24px 16px 64px; } }
+      ul.list { margin: 0; padding-left: 18px; font-size: 13.5px; }
+      .tag { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 999px; font-size: 11.5px; font-weight: 500; }
+      .t-ok { background: rgb(var(--ok) / 0.12); color: rgb(var(--ok)); }
+      .t-bad { background: rgb(var(--bad) / 0.12); color: rgb(var(--bad)); }
+      .t-warn { background: rgb(var(--warn) / 0.12); color: rgb(var(--warn)); }
+      .t-info { background: rgb(var(--info) / 0.12); color: rgb(var(--info)); }
+      .t-mute { background: hsl(var(--muted)); color: hsl(var(--muted-foreground)); }
+      .t-violet { background: rgb(var(--violet) / 0.12); color: rgb(var(--violet)); }
+      .callout { display: flex; gap: 10px; padding: 12px 14px; border-radius: var(--radius); font-size: 13.5px; border: 1px solid; }
+      .callout > i { margin-top: 3px; }
+      .c-info { background: rgb(var(--info) / 0.07); border-color: rgb(var(--info) / 0.3); }
+      .c-info > i { color: rgb(var(--info)); }
+      .c-warn { background: rgb(var(--warn) / 0.07); border-color: rgb(var(--warn) / 0.3); }
+      .c-warn > i { color: rgb(var(--warn)); }
+      .c-bad { background: rgb(var(--bad) / 0.07); border-color: rgb(var(--bad) / 0.3); }
+      .c-bad > i { color: rgb(var(--bad)); }
+      .c-ok { background: rgb(var(--ok) / 0.07); border-color: rgb(var(--ok) / 0.3); }
+      .c-ok > i { color: rgb(var(--ok)); }
+      .flow { display: flex; align-items: stretch; gap: 6px; flex-wrap: wrap; padding: 14px; border-radius: var(--radius); }
+      .flow .node { flex: 1 1 140px; border: 1px solid hsl(var(--border)); background: hsl(var(--card)); border-radius: 10px; padding: 10px 12px; font-size: 12.5px; }
+      .flow .node b { display: block; font-size: 13px; margin-bottom: 2px; }
+      .flow .node.hl { border-color: hsl(var(--primary)); box-shadow: 0 0 0 1px hsl(var(--primary)); }
+      .flow .arrow { display: grid; place-items: center; color: hsl(var(--muted-foreground)); }
+      .cmp-wrap { overflow-x: auto; border: 1px solid hsl(var(--border)); border-radius: var(--radius); }
+      .cmp th, .cmp td { padding: 9px 12px; font-size: 13px; vertical-align: top; border-bottom: 1px solid hsl(var(--border)); }
+      .cmp tr:last-child th, .cmp tr:last-child td { border-bottom: 0; }
+      .cmp thead th { background: hsl(var(--muted)); font-size: 12.5px; white-space: nowrap; }
+      .cmp tbody th { width: 120px; color: hsl(var(--muted-foreground)); font-weight: 500; }
+      .cmp .y { color: rgb(var(--ok)); }
+      .cmp .m { color: rgb(var(--warn)); }
+      .cmp .m b, .cmp .m { font-weight: 500; }
+      .steps { list-style: none; counter-reset: s; display: grid; gap: 12px; }
+      .steps li { counter-increment: s; position: relative; padding-left: 32px; font-size: 13.5px; }
+      .steps li::before {
+        content: counter(s); position: absolute; left: 0; top: 0; width: 22px; height: 22px; border-radius: 50%;
+        background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); display: grid; place-items: center; font-size: 12px; font-weight: 600;
+      }
+      .steps li small { display: block; color: hsl(var(--muted-foreground)); font-size: 12.5px; }
+      .codeblock { background: hsl(var(--muted)); border-radius: var(--radius); padding: 14px; font-family: "Geist Mono", "SF Mono", Consolas, monospace; font-size: 12.5px; overflow-x: auto; }
+      .frame { border: 1px solid hsl(var(--border)); border-radius: 12px; overflow: hidden; background: hsl(var(--background)); }
+      .frame-bar { display: flex; align-items: center; gap: 6px; padding: 8px 12px; background: hsl(var(--muted)); font-size: 12px; color: hsl(var(--muted-foreground)); }
+      .dot { width: 9px; height: 9px; border-radius: 50%; background: hsl(var(--border)); }
+      .proto { min-height: 420px; position: relative; }
+      .note { outline: 1.5px dashed rgb(var(--violet)); outline-offset: 3px; position: relative; }
+      .note-txt { display: none; margin-top: 6px; font-size: 11.5px; line-height: 1.5; color: rgb(var(--violet)); }
+      .show-notes .note-txt { display: block; }
+      body:not(.show-notes) .note { outline: none; }
+      .toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); z-index: 60; pointer-events: none; }
+      .toast > div { display: flex; align-items: center; gap: 8px; border: 1px solid hsl(var(--border)); background: hsl(var(--card)); border-radius: 10px; padding: 10px 14px; font-size: 13px; box-shadow: 0 8px 24px rgb(0 0 0 / 0.12); }
+
+      /* ---- 本演示新增：表单、原型、抽屉 ---- */
+      .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+      .form-grid .full { grid-column: 1 / -1; }
+      @media (max-width: 720px) { .form-grid { grid-template-columns: 1fr; } }
+      .field { display: flex; flex-direction: column; gap: 5px; }
+      .field > label { font-size: 12px; font-weight: 500; color: hsl(var(--muted-foreground)); }
+      .input, .select, .textarea {
+        width: 100%; min-height: 34px; border: 1px solid hsl(var(--border)); border-radius: 8px;
+        background: hsl(var(--background)); color: hsl(var(--foreground)); padding: 6px 9px; font: inherit; font-size: 13px;
+      }
+      .textarea { min-height: 70px; resize: vertical; }
+      .input:focus, .select:focus, .textarea:focus { outline: 2px solid hsl(var(--primary) / 0.25); border-color: hsl(var(--primary)); }
+      .seg { display: inline-flex; border: 1px solid hsl(var(--border)); border-radius: 8px; overflow: hidden; }
+      .seg button { height: 32px; padding: 0 12px; font-size: 12.5px; color: hsl(var(--muted-foreground)); border-right: 1px solid hsl(var(--border)); }
+      .seg button:last-child { border-right: 0; }
+      .seg button[aria-pressed="true"] { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); }
+      .badge { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 999px; font-size: 11px; font-weight: 500; white-space: nowrap; background: hsl(var(--muted)); color: hsl(var(--muted-foreground)); }
+      .badge-ok { background: rgb(var(--ok) / 0.12); color: rgb(var(--ok)); }
+      .badge-bad { background: rgb(var(--bad) / 0.12); color: rgb(var(--bad)); }
+      .badge-warn { background: rgb(var(--warn) / 0.12); color: rgb(var(--warn)); }
+      .badge-info { background: rgb(var(--info) / 0.12); color: rgb(var(--info)); }
+      .badge-violet { background: rgb(var(--violet) / 0.12); color: rgb(var(--violet)); }
+      .proto-page { padding: 18px; }
+      .proto-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+      .proto-title { font-size: 16px; font-weight: 650; }
+      .proto-sub { font-size: 12px; color: hsl(var(--muted-foreground)); margin-top: 2px; }
+      .proto-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+      .proto-card { border: 1px solid hsl(var(--border)); border-radius: 10px; padding: 12px; margin-bottom: 10px; background: hsl(var(--card)); }
+      .proto-card:last-child { margin-bottom: 0; }
+      .proto-card-title { font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+      .proto-meta { font-size: 11.5px; color: hsl(var(--muted-foreground)); }
+      .proto-table-wrap { overflow-x: auto; border: 1px solid hsl(var(--border)); border-radius: 10px; }
+      .proto-table { min-width: 780px; font-size: 12px; }
+      .proto-table th { background: hsl(var(--muted)); padding: 7px 9px; font-size: 11px; color: hsl(var(--muted-foreground)); white-space: nowrap; }
+      .proto-table td { padding: 7px 9px; border-top: 1px solid hsl(var(--border)); vertical-align: middle; }
+      .proto-table tr:hover td { background: hsl(var(--accent) / 0.6); }
+      .clickable { cursor: pointer; }
+      .cap { display: inline-flex; align-items: center; padding: 0 5px; border-radius: 5px; font-size: 10.5px; height: 18px; white-space: nowrap; }
+      .cap-y { background: rgb(var(--ok) / 0.12); color: rgb(var(--ok)); }
+      .cap-n { background: hsl(var(--muted)); color: hsl(var(--muted-foreground)); }
+      .cap-u { background: rgb(var(--warn) / 0.14); color: rgb(var(--warn)); }
+      .proto-tabs { display: flex; gap: 2px; border-bottom: 1px solid hsl(var(--border)); margin-bottom: 12px; }
+      .proto-tabs button { height: 32px; padding: 0 10px; font-size: 12.5px; color: hsl(var(--muted-foreground)); border-bottom: 2px solid transparent; }
+      .proto-tabs button[aria-selected="true"] { color: hsl(var(--foreground)); border-bottom-color: hsl(var(--primary)); font-weight: 600; }
+      .kv { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 8px; font-size: 12.5px; }
+      .kv dt { color: hsl(var(--muted-foreground)); }
+      .kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+      .modal-bg, .drawer-bg { position: absolute; inset: 0; background: rgb(0 0 0 / 0.28); z-index: 10; display: flex; }
+      .modal-bg { align-items: flex-start; justify-content: center; padding: 18px; overflow: auto; }
+      .modal { width: min(620px, 100%); background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: 12px; box-shadow: 0 20px 50px rgb(0 0 0 / 0.2); padding: 16px; }
+      .drawer-bg { justify-content: flex-end; }
+      .drawer { width: min(430px, 100%); background: hsl(var(--card)); border-left: 1px solid hsl(var(--border)); padding: 16px; overflow: auto; box-shadow: -12px 0 30px rgb(0 0 0 / 0.14); }
+      .details { border: 1px solid hsl(var(--border)); border-radius: 10px; padding: 0 12px; background: hsl(var(--muted) / 0.35); }
+      .details summary { cursor: pointer; font-size: 12.5px; font-weight: 500; padding: 10px 0; }
+      .details[open] { padding-bottom: 12px; }
+      .probe-ok { border: 1px solid rgb(var(--ok) / 0.35); background: rgb(var(--ok) / 0.07); border-radius: 10px; padding: 10px 12px; font-size: 12.5px; }
+      .probe-bad { border: 1px solid rgb(var(--bad) / 0.35); background: rgb(var(--bad) / 0.07); border-radius: 10px; padding: 10px 12px; font-size: 12.5px; }
+      .probe-wait { border: 1px solid rgb(var(--info) / 0.35); background: rgb(var(--info) / 0.07); border-radius: 10px; padding: 10px 12px; font-size: 12.5px; }
+      .spinner { width: 13px; height: 13px; border: 2px solid hsl(var(--border)); border-top-color: hsl(var(--primary)); border-radius: 50%; animation: spin 0.8s linear infinite; }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      .checkline { display: flex; align-items: flex-start; gap: 7px; font-size: 12.5px; }
+      .checkline input { margin-top: 3px; }
+      .mini { font-size: 11.5px; color: hsl(var(--muted-foreground)); }
+      .sep { height: 1px; background: hsl(var(--border)); margin: 12px 0; }
+      .demo-left { display: grid; gap: 6px; align-content: start; }
+      .demo-opt { text-align: left; border: 1px solid hsl(var(--border)); border-radius: 10px; padding: 10px 12px; font-size: 13px; background: hsl(var(--card)); }
+      .demo-opt:hover { background: hsl(var(--accent)); }
+      .demo-opt[aria-selected="true"] { border-color: hsl(var(--primary)); box-shadow: 0 0 0 1px hsl(var(--primary)); background: hsl(var(--accent)); }
+      .demo-opt small { display: block; color: hsl(var(--muted-foreground)); font-size: 11.5px; margin-top: 2px; }
+      @media (max-width: 640px) {
+        .proto-page { padding: 12px; }
+        .kv { grid-template-columns: 92px minmax(0, 1fr); }
+        .modal-bg { padding: 8px; }
+        .drawer { width: 100%; }
+      }
+
+      /* ---- 左右分栏：供应商 → 详情 ---- */
+      .proto-split {
+        display: grid;
+        grid-template-columns: 340px minmax(0, 1fr);
+        gap: 16px;
+        align-items: start;
+      }
+      .proto-rail {
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius);
+        background: hsl(var(--card));
+        overflow: hidden;
+      }
+      .rail-head {
+        padding: 12px 14px;
+        border-bottom: 1px solid hsl(var(--border));
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .rail-title { font-size: 13px; font-weight: 650; }
+      .rail-search { padding: 10px 14px; border-bottom: 1px solid hsl(var(--border)); }
+      .provider-list { max-height: calc(100vh - 245px); overflow: auto; }
+      .provider-card {
+        padding: 11px 14px;
+        border-bottom: 1px solid hsl(var(--border));
+        cursor: pointer;
+        transition: background 0.15s;
+      }
+      .provider-card:hover { background: hsl(var(--accent)); }
+      .provider-card[aria-selected="true"] {
+        background: hsl(var(--accent));
+        box-shadow: inset 3px 0 0 hsl(var(--primary));
+      }
+      .provider-card .row1 { display: flex; align-items: center; gap: 6px; }
+      .provider-card .name {
+        font-weight: 600;
+        font-size: 13px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        min-width: 0;
+      }
+      .provider-card .meta {
+        font-size: 11.5px;
+        color: hsl(var(--muted-foreground));
+        margin-top: 3px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .detail-pane { min-height: 560px; min-width: 0; }
+      .detail-head {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        flex-wrap: wrap;
+        padding-bottom: 10px;
+        border-bottom: 1px solid hsl(var(--border));
+      }
+      .detail-title { min-width: 0; flex: 1; }
+      .detail-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+      .icon-btn {
+        width: 32px;
+        height: 32px;
+        display: inline-grid;
+        place-items: center;
+        border: 1px solid hsl(var(--border));
+        border-radius: 8px;
+        background: hsl(var(--background));
+        color: hsl(var(--foreground));
+        cursor: pointer;
+      }
+      .icon-btn:hover { background: hsl(var(--accent)); }
+      .icon-btn.danger { color: rgb(var(--bad)); }
+      .icon-btn [data-lucide] { width: 15px; height: 15px; }
+      .switch-sm { width: 30px; height: 18px; }
+      .switch-sm::after { width: 14px; height: 14px; }
+      .switch-sm[aria-checked="true"]::after { transform: translateX(12px); }
+      .switch-label {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 11.5px;
+        color: hsl(var(--muted-foreground));
+      }
+      .badge-ok { background: rgb(var(--ok) / 0.12); color: rgb(var(--ok)); }
+      .badge-bad { background: rgb(var(--bad) / 0.12); color: rgb(var(--bad)); }
+      .badge-warn { background: rgb(var(--warn) / 0.12); color: rgb(var(--warn)); }
+      .proto-empty {
+        min-height: 420px;
+        display: grid;
+        place-items: center;
+        text-align: center;
+        color: hsl(var(--muted-foreground));
+      }
+      .proto-empty .empty-icon { font-size: 28px; margin-bottom: 8px; }
+      @media (max-width: 1279px) {
+        .proto-split { grid-template-columns: 1fr; }
+        .provider-list { max-height: 260px; }
+        .detail-pane { min-height: auto; }
+      }
+    </style>
+  </head>
+
+  <body class="show-notes">
+    <header class="top">
+      <div class="top-in">
+        <div class="brand">
+          <span class="logo"><i data-lucide="plug-zap"></i></span>模型协议兼容与渠道适配
+        </div>
+        <div class="tabs" role="tablist">
+          <button class="tab" role="tab" data-tab="overview" aria-selected="true"><i data-lucide="map"></i>总览</button>
+          <button class="tab" role="tab" data-tab="demo" aria-selected="false"><i data-lucide="mouse-pointer-click"></i>交互演示</button>
+          <button class="tab" role="tab" data-tab="proto" aria-selected="false"><i data-lucide="layout-dashboard"></i>可点击原型</button>
+          <button class="tab" role="tab" data-tab="impl" aria-selected="false"><i data-lucide="database"></i>数据与接口</button>
+        </div>
+        <div class="spacer row">
+          <label class="row muted" style="font-size: 12px">
+            设计标注
+            <button class="switch" id="notesSw" role="switch" aria-checked="true" onclick="toggleNotes()"></button>
+          </label>
+          <button class="btn" onclick="document.documentElement.classList.toggle('dark')" aria-label="切换明暗主题">
+            <i data-lucide="sun-moon"></i>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <!-- ================= 1. 总览 ================= -->
+      <section id="tab-overview">
+        <h1 class="h1">把 OpenAI / Anthropic 的连接差异关进配置里</h1>
+        <p class="lead">
+          这次要解决的不是「再写一个 if」，而是让 <b>Chat Completions、Responses、Messages 三种线协议共用一套调用契约</b>，
+          让供应商的根地址、鉴权、端点、版本、参数策略都变成可配置、可探测、可解释的数据。
+          <b>模型能力仍全自动识别，管理员不能手工改元数据</b>；本期只聚焦 OpenAI 与 Anthropic 两家渠道及其兼容端点。
+        </p>
+
+        <div class="callout c-info" style="margin-top: 16px">
+          <i data-lucide="info"></i>
+          <div>
+            <b>阅读说明。</b>本页是设计演示，不是已实现产品；原型里的数据保存在内存，刷新复原。详细依据见同目录 <code>模型协议兼容与渠道适配.md</code> 第 1–7 节。
+            官方协议事实来自 OpenAI / Anthropic 文档（2026-12-09 访问）；项目事实来自当前代码与迁移。
+            <br />
+            <span class="muted">核实度图例：</span>
+            <span class="tag t-ok">已核对官方页面</span>
+            <span class="tag t-info">调研检索，未逐条复核</span>
+            <span class="tag t-warn">未验证 · 需实测</span>
+            <span class="tag t-violet">提案</span>
+          </div>
+        </div>
+
+        <div class="sec">
+          <h2>一条请求怎么走</h2>
+          <p class="sub">这张图回答：管理端配置、模型目录和运行时调用各自负责什么。</p>
+          <div class="flow note">
+            <div class="node"><b>管理端配置</b>渠道 / 根地址 / Key / 高级项</div>
+            <div class="arrow"><i data-lucide="arrow-right"></i></div>
+            <div class="node"><b>保存时探测</b>候选 /models + 鉴权换头</div>
+            <div class="arrow"><i data-lucide="arrow-right"></i></div>
+            <div class="node hl"><b>同步 + 解析</b>目录补能力，按模型定线协议</div>
+            <div class="arrow"><i data-lucide="arrow-right"></i></div>
+            <div class="node"><b>运行时</b>统一 Request → 适配器</div>
+            <div class="arrow"><i data-lucide="arrow-right"></i></div>
+            <div class="node"><b>归一返回</b>文本 / 推理 / 工具 / usage / 错误</div>
+          </div>
+          <div class="note-txt">
+            设计：连接层只关心「怎么到达供应商」，目录层只关心「模型能做什么」，适配器只做线协议翻译。
+            三者分开，新增模型不需要改连接代码，新增端点不需要改业务代码。
+          </div>
+          <div class="callout c-warn" style="margin-top: 10px">
+            <i data-lucide="corner-down-right"></i>
+            <div>
+              <b>回退（失败时仍可用）：</b>探测失败保留上一次成功的端点；从未探测按升级前行为走；
+              能力未知显示「未知」而不是「不支持」；单模型失败不自动换模型或供应商。
+            </div>
+          </div>
+        </div>
+
+        <div class="sec">
+          <h2>三种线协议，各管一段</h2>
+          <p class="sub">同名模型在不同接口上的能力并不相同；这就是不能只做一套请求体的原因。</p>
+          <div class="grid g3">
+            <div class="card">
+              <div class="row"><i data-lucide="message-square"></i><b>OpenAI Chat Completions</b></div>
+              <div class="row wrapflex" style="margin-top: 6px"><span class="tag t-info">兼容面最广</span><span class="tag t-warn">工具受限</span></div>
+              <p class="muted" style="font-size: 13px; margin-top: 8px">
+                <b>/chat/completions</b>。适合 gpt-4o / 4.1、旧模型与第三方兼容网关；
+                GPT-6 Astra / GPT-6.1 Sol 的 <b>工具调用不在这里</b>。
+              </p>
+            </div>
+            <div class="card">
+              <div class="row"><i data-lucide="sparkles"></i><b>OpenAI Responses</b></div>
+              <div class="row wrapflex" style="margin-top: 6px"><span class="tag t-ok">官方推荐</span><span class="tag t-violet">二期实现</span></div>
+              <p class="muted" style="font-size: 13px; margin-top: 8px">
+                <b>/responses</b>。语义事件、函数调用、结构化输出、推理项都在这里；
+                代价是请求/响应形状与 Chat 完全不同。
+              </p>
+            </div>
+            <div class="card">
+              <div class="row"><i data-lucide="brain"></i><b>Anthropic Messages</b></div>
+              <div class="row wrapflex" style="margin-top: 6px"><span class="tag t-ok">富流式</span><span class="tag t-warn">思考需回放</span></div>
+              <p class="muted" style="font-size: 13px; margin-top: 8px">
+                <b>/v1/messages</b>。thinking / signature、工具块、图片块、服务端工具都更细；
+                历史里的思考块必须原样回传。
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="sec">
+          <h2>现状、本设计与标杆的差距</h2>
+          <p class="sub">对比维度只选会影响实现与管理员操作的项；最后一行是核实度。</p>
+          <div class="cmp-wrap">
+            <table class="cmp">
+              <thead><tr><th></th><th>当前代码</th><th>本设计（一期）</th><th>LiteLLM</th></tr></thead>
+              <tbody>
+                <tr><th>OpenAI Chat</th><td class="y">支持固定路径</td><td class="y">支持；参数逐模型</td><td class="y">支持</td></tr>
+                <tr><th>OpenAI Responses</th><td class="m">不支持</td><td class="m">设计完成，二期实现</td><td class="y">支持 + 桥接</td></tr>
+                <tr><th>Anthropic 富流式</th><td class="m">只读 data 行</td><td class="y">event/ping/error/thinking</td><td class="y">支持</td></tr>
+                <tr><th>端点 / 鉴权配置</th><td class="m">写死</td><td class="y">auth / endpoint / version 可配</td><td class="y">配置驱动</td></tr>
+                <tr><th>保存时探测</th><td class="m">没有</td><td class="y">候选矩阵 + 诊断页</td><td class="m">依赖配置/网关</td></tr>
+                <tr><th>模型元数据</th><td class="m">未知写成不支持</td><td class="y">三态 + 来源</td><td class="y">JSON 目录</td></tr>
+                <tr><th>人工改元数据</th><td class="m">不可（现状）</td><td class="m">仍不允许（用户决定）</td><td class="y">可配置</td></tr>
+                <tr><th>核实度</th>
+                  <td><span class="tag t-ok">代码已核对</span></td>
+                  <td><span class="tag t-violet">设计提案</span></td>
+                  <td><span class="tag t-info">官方文档检索</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="sec">
+          <h2>当管理员接入 Anthropic 时，会发生什么</h2>
+          <p class="sub">从填写到可用，每一步都能看到结论；失败会停在可解释的位置。</p>
+          <div class="grid g2">
+            <div class="card">
+              <ol class="steps" style="margin: 0; padding: 0">
+                <li><b>选择 Anthropic</b><small>根地址自动填 https://api.anthropic.com，鉴权自动 x-api-key。</small></li>
+                <li><b>填写 Key，保存</b><small>不要求先懂 /v1；探测会先试 /models，再试 /v1/models。</small></li>
+                <li><b>探测成功</b><small>显示实际前缀、鉴权、版本、模型数；自动同步模型。</small></li>
+                <li><b>开放模型</b><small>模型默认停用；管理员显式开放后用户才可选。</small></li>
+                <li><b>测试工具/视觉</b><small>可选检查项；结果只排障，不写回能力。</small></li>
+              </ol>
+            </div>
+            <div class="card">
+              <div class="callout c-warn">
+                <i data-lucide="triangle-alert"></i>
+                <div>
+                  <b>边界：探测只验证「模型列表 + 鉴权」</b>
+                  <ul class="list" style="margin-top: 6px">
+                    <li>不会在保存时发付费对话；真正的工具/视觉测试要点「测试」。</li>
+                    <li>探测失败不覆盖上一次成功端点，避免一次抖动打挂线上。</li>
+                    <li>根地址指向内网/回环会被拒绝（debug 例外）。</li>
+                  </ul>
+                </div>
+              </div>
+              <p class="muted" style="font-size: 12.5px; margin-top: 10px">
+                需要提前告知：Anthropic 的思考块跨轮必须原样回传；编辑历史会 400，不是本节能自动修复的。
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 2. 交互演示 ================= -->
+      <section id="tab-demo" hidden>
+        <h1 class="h1">同一段请求，三种协议会变成什么</h1>
+        <p class="lead">
+          选一个场景，改模型 / 根地址 / 鉴权，看实际端点、请求体与流式事件怎么变。
+          <b>这里只拼装请求与映射，不调用真实供应商</b>；所有输出都是示意。
+        </p>
+        <div class="grid g2" style="margin-top: 20px; grid-template-columns: 220px minmax(0, 1fr)">
+          <div id="demoList" class="demo-left"></div>
+          <div id="demoPanel" class="card"></div>
+        </div>
+      </section>
+
+      <!-- ================= 3. 可点击原型 ================= -->
+      <section id="tab-proto" hidden>
+        <h1 class="h1">管理端：配置、探测、同步、诊断</h1>
+        <p class="lead">
+          可点击原型，数据在内存里，刷新复原。已预置两个正常渠道和一个探测失败渠道。
+          想看失败：点「添加供应商」，把根地址写成包含 <code>bad</code> 的主机，或把 API Key 填成 <code>bad</code>，保存后看探测结果。
+          点模型行看只读抽屉；诊断页可以跑一次模拟测试。
+        </p>
+        <div class="frame" style="margin-top: 18px">
+          <div class="frame-bar">
+            <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+            <span style="margin-left: 8px">admin.example.com / 模型供应商</span>
+          </div>
+          <div class="proto" id="proto"></div>
+        </div>
+      </section>
+
+      <!-- ================= 4. 数据与接口 ================= -->
+      <section id="tab-impl" hidden>
+        <h1 class="h1">数据与接口（提案）</h1>
+        <p class="lead">
+          下面都是设计提案，尚未实现。对应 Markdown 设计文档的第 6、7 节；字段、接口、错误码和迁移写到可直接照着实现的粒度。
+        </p>
+
+        <div class="sec">
+          <h2>关系</h2>
+          <p class="sub">谁绑谁、为什么；哪些关系刻意不建外键。</p>
+          <div class="cmp-wrap">
+            <table class="cmp">
+              <thead><tr><th>对象</th><th>允许的关系</th><th>为什么</th></tr></thead>
+              <tbody>
+                <tr><th>供应商 → 模型</th><td>1 : N，模型 FK 级联删除</td><td>模型是供应商的从属资源；删供应商必须删模型。</td></tr>
+                <tr><th>供应商 → 探测结果</th><td>1 : 1（JSONB）</td><td>只保留最近一次探测；成功端点与失败详情分开存，失败不覆盖成功。</td></tr>
+                <tr><th>模型 → 能力事实</th><td>1 : N（JSONB）</td><td>每项带 value / source / confidence；三态列派生，保留现有筛选与索引。</td></tr>
+                <tr><th>用户偏好 → 模型</th><td>逻辑引用，不建外键</td><td>模型下架后偏好行保留，读取时返回不可用，引导重选。</td></tr>
+                <tr><th>目录 → 模型</th><td>只读输入</td><td>目录是版本化快照，不是数据库表；同步时读取，不反向写。</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="sec">
+          <h2>数据模型</h2>
+          <p class="sub">沿用现有迁移器与 0005/0006；新增 0007，不改已应用文件。</p>
+          <div class="cmp-wrap" style="margin-bottom: 12px">
+            <table class="cmp">
+              <thead><tr><th colspan="2"><code>model_providers</code> 新增字段</th></tr></thead>
+              <tbody>
+                <tr><th><code>api_style</code></th><td>TEXT NOT NULL DEFAULT 'auto'；auto / chat / responses；仅 OpenAI 使用。</td></tr>
+                <tr><th><code>auth_style</code></th><td>TEXT NOT NULL DEFAULT 'auto'；auto / bearer / x-api-key / api-key。</td></tr>
+                <tr><th><code>endpoint_style</code></th><td>TEXT NOT NULL DEFAULT 'auto'；auto / with_version / without_version；描述根地址是否已含版本段，只影响探测候选。</td></tr>
+                <tr><th><code>api_version</code></th><td>TEXT NOT NULL DEFAULT ''；Anthropic 版本头，默认 2026-10-21。</td></tr>
+                <tr><th><code>param_mode</code></th><td>TEXT NOT NULL DEFAULT 'strict'；strict / drop / allowlist。</td></tr>
+                <tr><th><code>params_allowlist</code></th><td>JSONB NOT NULL DEFAULT '[]'；仅 allowlist 使用。</td></tr>
+                <tr><th><code>resolved_endpoints</code></th><td>JSONB NOT NULL DEFAULT '{}'；探测成功后的稳定端点；不含密钥。</td></tr>
+                <tr><th><code>probe_result</code></th><td>JSONB NOT NULL DEFAULT '{}'；最近探测详情（含失败候选）；不含密钥。</td></tr>
+                <tr><th><code>probed_at</code></th><td>TIMESTAMPTZ NULL；最近探测时间。</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="cmp-wrap">
+            <table class="cmp">
+              <thead><tr><th colspan="2"><code>provider_models</code> 新增字段</th></tr></thead>
+              <tbody>
+                <tr><th><code>wire_protocol</code></th><td>TEXT NOT NULL DEFAULT ''；openai-chat / openai-responses / anthropic-messages；空=未解析。</td></tr>
+                <tr><th><code>wire_source</code></th><td>TEXT NOT NULL DEFAULT 'default'；provider / catalog / family / default。</td></tr>
+                <tr><th><code>max_input_tokens</code></th><td>INTEGER NULL；与 context_window、max_output_tokens 分列。</td></tr>
+                <tr><th><code>capabilities</code></th><td>JSONB NOT NULL DEFAULT '{}'；每项 {value, source, confidence, checked_at}。</td></tr>
+                <tr><th><code>params</code></th><td>JSONB NOT NULL DEFAULT '{}'；max_tokens_key / system_role / temperature / reasoning 等。</td></tr>
+                <tr><th><code>reasoning_options</code></th><td>JSONB NOT NULL DEFAULT '[]'；effort / budget_tokens / toggle。</td></tr>
+                <tr><th><code>status</code></th><td>TEXT NOT NULL DEFAULT 'active'；active / deprecated / retired。</td></tr>
+                <tr><th><code>deprecation_date</code> / <code>retirement_date</code></th><td>DATE NULL；下线与退休计划。</td></tr>
+                <tr><th><code>successor_model</code></th><td>TEXT NOT NULL DEFAULT ''；迁移建议。</td></tr>
+                <tr><th><code>release_date</code></th><td>DATE NULL；发布日。</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="mini" style="margin-top: 8px">
+            索引：<code>(provider_id, wire_protocol)</code>、<code>(provider_id, status)</code>；约束见 Markdown 7.1。
+            模型能力仍保留现有 <code>supports_*</code> 三态列供筛选，<code>capabilities</code> 是来源与置信度的真相。
+          </p>
+        </div>
+
+        <div class="sec">
+          <h2>接口</h2>
+          <p class="sub">管理端新增探测与模型详情；原有开关/同步/测试保持向后兼容。</p>
+          <div class="cmp-wrap">
+            <table class="cmp">
+              <thead><tr><th>方法与路径</th><th>说明</th></tr></thead>
+              <tbody>
+                <tr><th><code>POST /admin/model-providers/:id/probe</code></th><td>探测端点与鉴权；返回候选、实际前缀、模型数；失败保留旧端点。错误 30002 / 30003 / 30007 / 30015。</td></tr>
+                <tr><th><code>GET /admin/model-providers/:id/models/:modelRowID</code></th><td>模型详情：能力来源、三口径、params、reasoning_options、脱敏原始元数据。错误 404 / 30008。</td></tr>
+                <tr><th><code>POST /admin/model-providers/:id/test</code></th><td>请求新增 checks；返回逐项结果，保留 chat_ok / tool_ok；不写回能力。</td></tr>
+                <tr><th><code>PATCH /admin/model-providers/:id</code></th><td>新增高级连接字段；Key 空串保留；改连接后建议重新探测。</td></tr>
+                <tr><th><code>GET /admin/model-providers/:id/models</code></th><td>新增 wire_protocol / wire_source / max_input_tokens / status / successor / fact_sources；支持 wire、status 筛选。</td></tr>
+                <tr><th><code>PATCH .../models/:modelRowID</code></th><td>只接受 <code>{enabled}</code>；不提供元数据修改。</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="mini" style="margin-top: 8px">
+            新增业务码：<code>30011</code> 额度用尽、<code>30012</code> 请求过大、<code>30013</code> 上下文超限、
+            <code>30014</code> 参数被拒、<code>30015</code> 接口不匹配、<code>30016</code> 流式中断。已有数值不改。
+          </p>
+        </div>
+
+        <div class="sec">
+          <h2>线协议解析（提案伪代码）</h2>
+          <div class="codeblock"><pre style="margin: 0; font: inherit; white-space: pre-wrap">// 按「渠道强制 &gt; 目录 &gt; 家族 &gt; 默认」解析，不读人工覆盖。
+func ResolveWireProtocol(provider, model, fact) (wire, source string) {
+    if provider.Protocol == "anthropic" { return "anthropic-messages", "provider" }
+    if provider.APIStyle == "chat" || provider.APIStyle == "responses" {
+        return "openai-" + provider.APIStyle, "provider"
+    }
+    if fact.WireProtocol != "" { return fact.WireProtocol, "catalog" }
+    if familyRule(model).WireProtocol != "" { return familyRule(model).WireProtocol, "family" }
+    return "openai-chat", "default"
+}</pre></div>
+        </div>
+
+        <div class="sec">
+          <h2>探测与错误映射（提案伪代码）</h2>
+          <div class="codeblock"><pre style="margin: 0; font: inherit; white-space: pre-wrap">// 探测：只打 GET /models；成功才覆盖稳定端点。
+for _, base := range candidates(normalize(baseURL), endpointStyle) {
+    resp := GET(base + "/models", authHeaders(authStyle, key))
+    if resp.ok &amp;&amp; parseModelList(resp) {
+        saveResolved(base, authStyle, apiVersion)
+        return ok
+    }
+    if resp.status == 401 &amp;&amp; authStyle == auto {
+        retryWithAlternateAuth() // Bearer &lt;-&gt; x-api-key，只试一次
+    }
+}
+
+// 错误：先看供应商 type/code，再看 HTTP 状态。
+switch {
+case status == 401 || status == 403: kind = auth
+case status == 402 || code == "enforced_spend_limit_reached": kind = quota
+case status == 429 &amp;&amp; !quota: kind = rate_limit
+case status == 413 || type == "request_too_large": kind = too_large
+case status == 400 &amp;&amp; code == "context_length_exceeded": kind = context_length
+case status == 404 || status == 405: kind = not_found
+case status == 529 || status &gt;= 500: kind = overloaded
+}</pre></div>
+        </div>
+
+        <div class="sec">
+          <h2>已确认的决定</h2>
+          <div class="card">
+            <ol class="list" style="padding-left: 18px">
+              <li><b>纳入 OpenAI Responses，与 Chat Completions 并存</b>：官方推荐 Responses，且 GPT-6 Astra / GPT-6.1 Sol 的工具调用只能在 Responses 上工作。</li>
+              <li><b>范围主要做 OpenAI、Anthropic 两个兼容渠道与端点</b>：第三方网关不做一级预设，保留自定义根地址 + 高级设置。</li>
+              <li><b>配置界面渐进式：基础 + 高级折叠</b>：日常只填渠道/名称/根地址/Key；鉴权、端点风格、版本、参数模式折叠。</li>
+              <li><b>模型元数据不允许人工校正</b>：能力/上下文/参数全自动；管理员只能同步、启停、测试。</li>
+              <li><b>主文档已回写</b>：以上四条与数据字段、接口、错误码均写入 <code>模型协议兼容与渠道适配.md</code> 第 6、7、10 节。</li>
+            </ol>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+      const $ = (s, r = document) => r.querySelector(s);
+      const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+      const esc = (s) =>
+        String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+      const jsArg = (v) => esc(JSON.stringify(v));
+      const icons = () => {
+        if (window.lucide) lucide.createIcons();
+      };
+
+      function toggleNotes() {
+        const on = document.body.classList.toggle("show-notes");
+        $("#notesSw").setAttribute("aria-checked", String(on));
+      }
+
+      let toastTimer;
+      function toast(msg, kind = "ok") {
+        const icon = { ok: "circle-check", bad: "circle-x", warn: "triangle-alert" }[kind] || "info";
+        $("#toast").innerHTML = `<div><i data-lucide="${icon}" style="color: rgb(var(--${kind}))"></i>${esc(msg)}</div>`;
+        icons();
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => ($("#toast").innerHTML = ""), 2400);
+      }
+
+      function showTab(id) {
+        $$("main > section").forEach((s) => (s.hidden = s.id !== "tab-" + id));
+        $$(".tab").forEach((t) => t.setAttribute("aria-selected", String(t.dataset.tab === id)));
+        window.scrollTo(0, 0);
+        if (id === "proto") renderProto();
+        if (id === "demo") renderDemo();
+        icons();
+      }
+      $$(".tab").forEach((t) => t.addEventListener("click", () => showTab(t.dataset.tab)));
+
+      /* ================= 交互演示 ================= */
+      const demoOptions = [
+        { key: "chat", title: "OpenAI Chat", sub: "compatibility 最广，工具受限" },
+        { key: "responses", title: "OpenAI Responses", sub: "语义事件 / 函数调用 / 推理" },
+        { key: "anthropic", title: "Anthropic Messages", sub: "thinking / 工具块 / 富流式" },
+        { key: "normalize", title: "根地址归一化", sub: "候选与版本段怎么判断" },
+        { key: "errors", title: "错误与重试", sub: "同一个 429，不是同一种 429" },
+      ];
+      let demoKey = "chat";
+
+      function renderDemo() {
+        const list = $("#demoList");
+        if (!list) return;
+        list.innerHTML = demoOptions
+          .map(
+            (o) =>
+              `<button class="demo-opt" aria-selected="${o.key === demoKey}" onclick="selectDemo('${o.key}')">
+                 <b>${esc(o.title)}</b><small>${esc(o.sub)}</small>
+               </button>`,
+          )
+          .join("");
+        $("#demoPanel").innerHTML = demoPanelHTML(demoKey);
+        demoUpdate();
+        icons();
+      }
+
+      function selectDemo(key) {
+        demoKey = key;
+        renderDemo();
+      }
+
+      function demoPanelHTML(key) {
+        if (key === "chat") {
+          return `<div class="row" style="justify-content: space-between; flex-wrap: wrap; gap: 8px">
+              <b>Chat Completions 请求拼装</b><span class="tag t-violet">示意</span>
+            </div>
+            <div class="form-grid" style="margin-top: 12px">
+              <div class="field"><label>模型</label><input class="input" id="dChatModel" value="gpt-4o" oninput="demoUpdate()" /></div>
+              <div class="field"><label>根地址</label><input class="input" id="dChatBase" value="https://api.openai.com/v1" oninput="demoUpdate()" /></div>
+              <div class="field"><label>鉴权</label><select class="select" id="dChatAuth" onchange="demoUpdate()"><option>Bearer</option><option>x-api-key</option></select></div>
+              <div class="field"><label>参数模式</label><select class="select" id="dChatMode" onchange="demoUpdate()"><option>strict</option><option>drop</option></select></div>
+            </div>
+            <div id="demoOut" style="margin-top: 12px"></div>`;
+        }
+        if (key === "responses") {
+          return `<div class="row" style="justify-content: space-between; flex-wrap: wrap; gap: 8px">
+              <b>Responses 请求拼装</b><span class="tag t-violet">示意 · 二期</span>
+            </div>
+            <div class="form-grid" style="margin-top: 12px">
+              <div class="field"><label>模型</label><input class="input" id="dRespModel" value="gpt-6.2-astra" oninput="demoUpdate()" /></div>
+              <div class="field"><label>根地址</label><input class="input" id="dRespBase" value="https://api.openai.com/v1" oninput="demoUpdate()" /></div>
+              <div class="field"><label>推理档位</label><select class="select" id="dRespEffort" onchange="demoUpdate()"><option>medium</option><option>low</option><option>high</option><option>xhigh</option><option>max</option><option>none</option></select></div>
+              <div class="field"><label>状态存储</label><select class="select" id="dRespStore" onchange="demoUpdate()"><option value="false">store: false</option><option value="true">store: true</option></select></div>
+            </div>
+            <div id="demoOut" style="margin-top: 12px"></div>`;
+        }
+        if (key === "anthropic") {
+          return `<div class="row" style="justify-content: space-between; flex-wrap: wrap; gap: 8px">
+              <b>Messages 请求拼装</b><span class="tag t-violet">示意</span>
+            </div>
+            <div class="form-grid" style="margin-top: 12px">
+              <div class="field"><label>模型</label><input class="input" id="dAntModel" value="claude-opus-5-5" oninput="demoUpdate()" /></div>
+              <div class="field"><label>根地址</label><input class="input" id="dAntBase" value="https://api.anthropic.com" oninput="demoUpdate()" /></div>
+              <div class="field"><label>思考</label><select class="select" id="dAntThink" onchange="demoUpdate()"><option>adaptive</option><option>enabled + budget</option><option>不发送</option></select></div>
+              <div class="field"><label>结构化输出</label><select class="select" id="dAntFormat" onchange="demoUpdate()"><option>关闭</option><option>json_schema</option></select></div>
+            </div>
+            <div id="demoOut" style="margin-top: 12px"></div>`;
+        }
+        if (key === "normalize") {
+          return `<div class="row" style="justify-content: space-between; flex-wrap: wrap; gap: 8px">
+              <b>根地址归一化</b><span class="tag t-violet">示意</span>
+            </div>
+            <div class="field" style="margin-top: 12px"><label>用户输入</label><input class="input" id="dNormBase" value="https://api.anthropic.com" oninput="demoUpdate()" /></div>
+            <div id="demoOut" style="margin-top: 12px"></div>`;
+        }
+        return `<div class="row" style="justify-content: space-between; flex-wrap: wrap; gap: 8px">
+            <b>错误映射与重试</b><span class="tag t-violet">示意</span>
+          </div>
+          <div class="form-grid" style="margin-top: 12px">
+            <div class="field"><label>供应商信号</label>
+              <select class="select" id="dErrKind" onchange="demoUpdate()">
+                <option value="401">401 鉴权失败</option>
+                <option value="429rate">429 限流 + Retry-After</option>
+                <option value="429quota">429 spend cap / 额度</option>
+                <option value="413">413 请求过大</option>
+                <option value="context">400 context_length_exceeded</option>
+                <option value="529">529 overloaded</option>
+                <option value="404">404 端点不存在</option>
+              </select>
+            </div>
+            <div class="field"><label>当前策略</label><select class="select" id="dErrMode" onchange="demoUpdate()"><option>strict</option><option>drop</option></select></div>
+          </div>
+          <div id="demoOut" style="margin-top: 12px"></div>`;
+      }
+
+      function normalizeBase(raw) {
+        let base = String(raw || "").trim().replace(/\/+$/, "");
+        base = base.replace(/\/(chat\/completions|responses|messages|models)$/i, "");
+        const hasVer = /\/(v\d+[a-z0-9]*|api\/v\d+|compatible-mode\/v\d+)$/i.test(base);
+        const candidates = hasVer
+          ? [`${base}/models`]
+          : [`${base}/models`, `${base}/v1/models`];
+        return { base, hasVer, candidates };
+      }
+
+      function demoUpdate() {
+        const out = $("#demoOut");
+        if (!out) return;
+        if (demoKey === "chat") {
+          const model = $("#dChatModel").value.trim() || "gpt-4o";
+          const base = normalizeBase($("#dChatBase").value);
+          const auth = $("#dChatAuth").value;
+          const mode = $("#dChatMode").value;
+          const isNew = /gpt-6|gpt-5\.(4|5|6)|codex/i.test(model);
+          const prefix = base.hasVer ? base.base : `${base.base}/v1`;
+          const maxKey = isNew ? "max_completion_tokens" : "max_tokens";
+          const warn = isNew
+            ? `<div class="callout c-warn" style="margin-bottom: 10px"><i data-lucide="triangle-alert"></i><div><b>该模型建议走 Responses。</b>Chat 上的工具调用可能不工作；纯文本仍可用。</div></div>`
+            : "";
+          out.innerHTML = `${warn}
+            <div class="kv" style="margin-bottom: 10px">
+              <dt>实际端点</dt><dd><code>POST ${esc(prefix)}/chat/completions</code></dd>
+              <dt>鉴权头</dt><dd><code>${auth === "Bearer" ? "Authorization: Bearer ••••" : "x-api-key: ••••"}</code></dd>
+              <dt>参数策略</dt><dd>${esc(mode)}；${mode === "drop" ? "不支持字段丢弃并记录" : "不支持字段直接返回 30014"}</dd>
+            </div>
+            <div class="codeblock"><pre style="margin:0;font:inherit;white-space:pre-wrap">{
+  "model": "${esc(model)}",
+  "messages": [{"role":"user","content":"北京今天天气如何？"}],
+  "${maxKey}": 1024,
+  "tools": [{"type":"function","function":{"name":"get_weather","parameters":{"type":"object","properties":{"city":{"type":"string"}},"required":["city"]}}}]
+}</pre></div>
+            <p class="mini" style="margin-top: 8px">响应映射：<code>choices[0].message.content</code> → 统一文本；<code>tool_calls</code> → 统一 ToolCall；<code>usage</code> → 统一 Usage。</p>`;
+          icons();
+          return;
+        }
+        if (demoKey === "responses") {
+          const model = $("#dRespModel").value.trim() || "gpt-6.2-astra";
+          const base = normalizeBase($("#dRespBase").value);
+          const effort = $("#dRespEffort").value;
+          const store = $("#dRespStore").value;
+          const prefix = base.hasVer ? base.base : `${base.base}/v1`;
+          const noNone = /gpt-6\.2|gpt-6-astra/i.test(model) && effort === "none";
+          out.innerHTML = `${noNone ? `<div class="callout c-warn" style="margin-bottom:10px"><i data-lucide="triangle-alert"></i><div><b>${esc(model)} 拒绝 reasoning.effort = none。</b>strict 模式会在发送前返回 30014。</div></div>` : ""}
+            <div class="kv" style="margin-bottom: 10px">
+              <dt>实际端点</dt><dd><code>POST ${esc(prefix)}/responses</code></dd>
+              <dt>鉴权头</dt><dd><code>Authorization: Bearer ••••</code></dd>
+              <dt>状态</dt><dd>store: ${esc(store)}；不使用 previous_response_id</dd>
+            </div>
+            <div class="codeblock"><pre style="margin:0;font:inherit;white-space:pre-wrap">{
+  "model": "${esc(model)}",
+  "instructions": "你是农产品分析助手。",
+  "input": [{"role":"user","content":[{"type":"input_text","text":"北京今天天气如何？"}]}],
+  "tools": [{"type":"function","name":"get_weather","description":"查询天气","parameters":{...},"strict":true}],
+  "reasoning": {"effort": "${esc(effort)}"},
+  "text": {"format": {"type":"json_object"}},
+  "store": ${esc(store)}
+}</pre></div>
+            <p class="mini" style="margin-top: 8px">流式事件：<code>response.output_text.delta</code> / <code>response.function_call_arguments.delta</code> / <code>response.completed</code> / <code>error</code>。</p>`;
+          icons();
+          return;
+        }
+        if (demoKey === "anthropic") {
+          const model = $("#dAntModel").value.trim() || "claude-opus-5-5";
+          const base = normalizeBase($("#dAntBase").value);
+          const think = $("#dAntThink").value;
+          const format = $("#dAntFormat").value;
+          const prefix = base.hasVer ? base.base : `${base.base}/v1`;
+          const thinkPart = think === "adaptive"
+            ? `"thinking": {"type":"adaptive","display":"summarized"}`
+            : think === "enabled + budget"
+              ? `"thinking": {"type":"enabled","budget_tokens":10000}`
+              : "";
+          const outputConfig = {};
+          if (think === "adaptive") outputConfig.effort = "high";
+          if (format === "json_schema") outputConfig.format = { type: "json_schema", schema: { type: "object" } };
+          const extra = [thinkPart, Object.keys(outputConfig).length ? `"output_config": ${JSON.stringify(outputConfig)}` : ""].filter(Boolean).join(",\n  ");
+          out.innerHTML = `<div class="kv" style="margin-bottom: 10px">
+              <dt>实际端点</dt><dd><code>POST ${esc(prefix)}/messages</code></dd>
+              <dt>鉴权头</dt><dd><code>x-api-key: ••••</code> + <code>anthropic-version: 2026-10-21</code></dd>
+              <dt>结构化输出</dt><dd>${format === "json_schema" ? "<code>output_config.format</code>" : "关闭"}</dd>
+            </div>
+            <div class="codeblock"><pre style="margin:0;font:inherit;white-space:pre-wrap">{
+  "model": "${esc(model)}",
+  "max_tokens": 4096,
+  "system": "你是农产品分析助手。",
+  "messages": [{"role":"user","content":[
+    {"type":"image","source":{"type":"url","url":"https://example.com/chart.png"}},
+    {"type":"text","text":"这张图说明了什么？"}
+  ]}]${extra ? `,\n  ${extra}` : ""}
+}</pre></div>
+            <p class="mini" style="margin-top: 8px">流式事件：<code>message_start</code> / <code>text_delta</code> / <code>thinking_delta</code> / <code>signature_delta</code> / <code>message_delta</code> / <code>message_stop</code> / <code>error</code>。</p>`;
+          icons();
+          return;
+        }
+        if (demoKey === "normalize") {
+          const n = normalizeBase($("#dNormBase").value);
+          out.innerHTML = `<div class="kv" style="margin-bottom: 10px">
+              <dt>归一化前缀</dt><dd><code>${esc(n.hasVer ? n.base : n.base + "/v1")}</code></dd>
+              <dt>判断依据</dt><dd>${n.hasVer ? "路径已含版本段，保留原样" : "路径不含版本段，候选包含 + /v1"}</dd>
+            </div>
+            <div class="cmp-wrap"><table class="cmp"><thead><tr><th>候选</th><th>期望</th></tr></thead><tbody>
+              ${n.candidates.map((c, i) => `<tr><th>${i + 1}</th><td><code>GET ${esc(c)}</code>${i === 0 ? " · 先试原样" : " · 再试 /v1"}</td></tr>`).join("")}
+            </tbody></table></div>
+            <p class="mini" style="margin-top: 8px">运行期只读探测结果；404 不会触发自动换路径。失败保留上一次成功端点。</p>`;
+          icons();
+          return;
+        }
+        const kind = $("#dErrKind").value;
+        const mode = $("#dErrMode").value;
+        const map = {
+          "401": { code: "30002", retry: "否", ui: "鉴权失败：检查 Key 或切换鉴权方式" },
+          "429rate": { code: "30003", retry: "是，按 Retry-After 重试一次", ui: "请求过于频繁，稍后再试" },
+          "429quota": { code: "30011", retry: "否", ui: "供应商额度已用尽，充值或换 Key" },
+          "413": { code: "30012", retry: "否", ui: "请求体过大，压缩图片/文件" },
+          context: { code: "30013", retry: "否", ui: "输入超出模型上下文，缩短历史或换模型" },
+          "529": { code: "30007", retry: "是，长退避后重试", ui: "供应商暂时过载" },
+          "404": { code: "30015", retry: "否", ui: "接口与配置不匹配，重新探测根地址" },
+        }[kind];
+        out.innerHTML = `<div class="kv" style="margin-bottom: 10px">
+            <dt>业务码</dt><dd><code>${esc(map.code)}</code></dd>
+            <dt>是否重试</dt><dd>${esc(map.retry)}</dd>
+            <dt>参数策略</dt><dd>${esc(mode)}</dd>
+            <dt>界面提示</dt><dd>${esc(map.ui)}</dd>
+          </div>
+          <div class="callout c-info"><i data-lucide="info"></i><div>
+            <b>同一个 429，不是同一种 429。</b>限流可以重试；额度耗尽（spend cap / insufficient_quota）重试只会白等。
+            Anthropic 的 402 billing_error 也归到额度，而不是鉴权。
+          </div></div>`;
+        icons();
+      }
+
+      /* ================= 可点击原型 ================= */
+      function nowText() {
+        return new Date().toLocaleString("zh-CN", { hour12: false });
+      }
+
+      function seedModels(protocol) {
+        if (protocol === "anthropic") {
+          return [
+            { id: "claude-opus-5-5", name: "Claude Opus 5.5", type: "chat", wire: "anthropic-messages", wireSource: "provider", context: 1000000, input: 1000000, output: 128000, caps: { vision: true, tools: true, reasoning: true, streaming: true, json_mode: true }, status: "active", enabled: true, successor: "" },
+            { id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5", type: "chat", wire: "anthropic-messages", wireSource: "provider", context: 1000000, input: 1000000, output: 128000, caps: { vision: true, tools: true, reasoning: true, streaming: true, json_mode: true }, status: "active", enabled: true, successor: "" },
+            { id: "claude-haiku-4-5", name: "Claude Haiku 4.5", type: "chat", wire: "anthropic-messages", wireSource: "provider", context: 200000, input: 200000, output: 8192, caps: { vision: true, tools: true, reasoning: true, streaming: true, json_mode: true }, status: "active", enabled: false, successor: "" },
+            { id: "claude-3-5-sonnet-20241022", name: "Claude 3.5 Sonnet", type: "chat", wire: "anthropic-messages", wireSource: "provider", context: 200000, input: 200000, output: 8192, caps: { vision: true, tools: true, reasoning: null, streaming: true, json_mode: null }, status: "deprecated", enabled: false, successor: "claude-sonnet-5-5" },
+          ];
+        }
+        return [
+          { id: "gpt-6.2-astra", name: "GPT-6.2 Astra", type: "chat", wire: "openai-responses", wireSource: "catalog", context: 1050000, input: 922000, output: 128000, caps: { vision: true, tools: true, reasoning: true, streaming: true, json_mode: true }, status: "active", enabled: true, successor: "" },
+          { id: "gpt-5.6-terra", name: "GPT-5.6 Terra", type: "chat", wire: "openai-responses", wireSource: "catalog", context: 1050000, input: 922000, output: 128000, caps: { vision: true, tools: true, reasoning: true, streaming: true, json_mode: true }, status: "active", enabled: true, successor: "" },
+          { id: "gpt-4o", name: "GPT-4o", type: "chat", wire: "openai-chat", wireSource: "catalog", context: 128000, input: 128000, output: 16384, caps: { vision: true, tools: true, reasoning: false, streaming: true, json_mode: true }, status: "active", enabled: false, successor: "" },
+          { id: "my-private-model", name: "私有模型", type: "chat", wire: "openai-chat", wireSource: "default", context: null, input: null, output: null, caps: { vision: null, tools: null, reasoning: null, streaming: null, json_mode: null }, status: "active", enabled: false, successor: "" },
+        ];
+      }
+
+      function seedProviders() {
+        return [
+          {
+            id: 1,
+            name: "OpenAI 生产",
+            protocol: "openai",
+            apiStyle: "auto",
+            base: "https://api.openai.com/v1",
+            auth: "auto",
+            endpointStyle: "auto",
+            apiVersion: "",
+            paramMode: "strict",
+            enabled: true,
+            models: seedModels("openai"),
+            lastSync: "2026-12-09 09:10",
+            probe: {
+              status: "ok",
+              checkedAt: "2026-12-09 09:09",
+              message: "连接成功",
+              modelCount: 89,
+              attempts: [{ url: "https://api.openai.com/v1/models", method: "GET", status: 200, result: "ok", modelCount: 89 }],
+              resolved: { prefix: "https://api.openai.com/v1", modelsURL: "https://api.openai.com/v1/models", auth: "bearer", apiVersion: "" },
+            },
+          },
+          {
+            id: 2,
+            name: "Anthropic 生产",
+            protocol: "anthropic",
+            apiStyle: "auto",
+            base: "https://api.anthropic.com",
+            auth: "auto",
+            endpointStyle: "auto",
+            apiVersion: "2026-10-21",
+            paramMode: "strict",
+            enabled: true,
+            models: seedModels("anthropic"),
+            lastSync: "2026-12-09 09:12",
+            probe: {
+              status: "ok",
+              checkedAt: "2026-12-09 09:11",
+              message: "连接成功",
+              modelCount: 12,
+              attempts: [
+                { url: "https://api.anthropic.com/models", method: "GET", status: 404, result: "not_found" },
+                { url: "https://api.anthropic.com/v1/models", method: "GET", status: 200, result: "ok", modelCount: 12 },
+              ],
+              resolved: { prefix: "https://api.anthropic.com/v1", modelsURL: "https://api.anthropic.com/v1/models", auth: "x-api-key", apiVersion: "2026-10-21" },
+            },
+          },
+          {
+            id: 3,
+            name: "OpenAI 兼容测试",
+            protocol: "openai",
+            apiStyle: "auto",
+            base: "https://gateway.example.com/v1",
+            auth: "auto",
+            endpointStyle: "auto",
+            apiVersion: "",
+            paramMode: "drop",
+            enabled: false,
+            models: [],
+            lastSync: "从未",
+            probe: {
+              status: "failed",
+              checkedAt: "2026-12-09 09:20",
+              message: "404 未找到模型接口",
+              modelCount: 0,
+              attempts: [
+                { url: "https://gateway.example.com/v1/models", method: "GET", status: 404, result: "not_found" },
+                { url: "https://gateway.example.com/v1/v1/models", method: "GET", status: 404, result: "not_found" },
+              ],
+              resolved: null,
+            },
+          },
+        ];
+      }
+
+      let protoSeq = 10;
+
+      function newProtoID() {
+        return ++protoSeq;
+      }
+
+      const protoState = {
+        view: "list",
+        providers: seedProviders(),
+        activeId: 1,
+        tab: "models",
+        formOpen: false,
+        form: null,
+        formBusy: false,
+        formProbe: null,
+        formSync: null,
+        formError: "",
+        advanced: false,
+        drawerModelId: null,
+        testing: false,
+        testResult: null,
+        listQuery: "",
+        modelQuery: "",
+        modelType: "",
+        modelWire: "",
+        modelStatus: "",
+      };
+
+      function activeProvider() {
+        return protoState.providers.find((p) => p.id === protoState.activeId) || null;
+      }
+
+      function providerStatus(p) {
+        if (!p.enabled) return { label: "已停用", cls: "badge" };
+        if (p.probe.status === "failed") return { label: "探测失败", cls: "badge badge-bad" };
+        if (p.probe.status !== "ok") return { label: "未探测", cls: "badge badge-warn" };
+        if (p.models.length === 0) return { label: "未同步", cls: "badge badge-warn" };
+        if (p.models.filter((m) => m.enabled).length === 0) return { label: "无开放模型", cls: "badge badge-warn" };
+        return { label: "正常", cls: "badge badge-ok" };
+      }
+
+      function wireBadge(p) {
+        if (p.protocol === "anthropic") return `<span class="badge badge-violet">Messages</span>`;
+        if (p.apiStyle === "chat") return `<span class="badge badge-info">Chat（已固定）</span>`;
+        if (p.apiStyle === "responses") return `<span class="badge badge-info">Responses（已固定）</span>`;
+        return `<span class="badge badge-info">自动：Chat / Responses</span>`;
+      }
+
+      function renderProto() {
+        const root = $("#proto");
+        if (!root) return;
+        const p = activeProvider();
+        let html = `<div class="proto-split">
+          <aside class="proto-rail">${renderRail()}</aside>
+          <section class="proto-detail detail-pane">${p ? renderDetail(p) : renderDetailEmpty()}</section>
+        </div>`;
+        if (protoState.formOpen) html += renderFormModal();
+        if (protoState.drawerModelId) html += renderDrawer();
+        root.innerHTML = html;
+        icons();
+        if (p && protoState.tab === "models") renderModelTable();
+      }
+
+      function renderRail() {
+        return `<div class="rail-head">
+          <div class="rail-title">供应商</div>
+          <div class="spacer"></div>
+          <button class="icon-btn" title="添加供应商" aria-label="添加供应商" onclick="protoAdd()"><i data-lucide="plus"></i></button>
+        </div>
+        <div class="rail-search">
+          <input class="input" placeholder="搜索名称 / 根地址" value="${esc(protoState.listQuery)}"
+            oninput="protoState.listQuery=this.value; renderProviderList()" />
+        </div>
+        <div class="provider-list" id="providerList">${providerListHTML()}</div>`;
+      }
+
+      function providerListHTML() {
+        const q = protoState.listQuery.toLowerCase().trim();
+        const providers = protoState.providers.filter((p) => !q || p.name.toLowerCase().includes(q) || p.base.toLowerCase().includes(q));
+        if (!providers.length) {
+          return `<div class="proto-empty" style="min-height:180px"><div><b>没有匹配的供应商</b><p class="mini">清空搜索或添加一个供应商。</p></div></div>`;
+        }
+        return providers.map(renderProviderCard).join("");
+      }
+
+      function renderProviderList() {
+        const el = $("#providerList");
+        if (!el) return;
+        el.innerHTML = providerListHTML();
+        icons();
+      }
+
+      function renderProviderCard(p) {
+        const st = providerStatus(p);
+        const open = p.models.filter((m) => m.enabled).length;
+        return `<div class="provider-card" role="button" tabindex="0" aria-selected="${protoState.activeId === p.id}"
+          onclick="protoOpenProvider(${p.id})" onkeydown="if(event.key==='Enter'){protoOpenProvider(${p.id})}">
+          <div class="row1">
+            <span class="name">${esc(p.name)}</span>
+            <span class="badge ${p.protocol === "anthropic" ? "badge-violet" : "badge-info"}">${p.protocol === "anthropic" ? "Anthropic" : "OpenAI"}</span>
+            <span class="spacer"></span>
+            <button class="switch switch-sm" role="switch" aria-checked="${p.enabled}" title="${p.enabled ? "停用" : "启用"}"
+              onclick="event.stopPropagation(); protoToggleProvider(${p.id})"></button>
+          </div>
+          <div class="meta">${wireBadge(p)} · ${st.label}</div>
+          <div class="meta">模型 ${open} / ${p.models.length} · 同步 ${esc(p.lastSync)}</div>
+          ${p.probe.status === "failed" ? `<div class="meta" style="color:rgb(var(--bad))">${esc(p.probe.message)}</div>` : ""}
+        </div>`;
+      }
+
+      function renderDetail(p) {
+        const st = providerStatus(p);
+        const tab = protoState.tab;
+        return `<div class="detail-head">
+          <div class="detail-title">
+            <div class="row wrapflex">
+              <b class="proto-title">${esc(p.name)}</b>
+              <span class="badge ${p.protocol === "anthropic" ? "badge-violet" : "badge-info"}">${p.protocol === "anthropic" ? "Anthropic" : "OpenAI"}</span>
+              ${wireBadge(p)}
+              <span class="badge ${st.cls}">${st.label}</span>
+            </div>
+            <div class="proto-meta mono">${esc(p.base)}</div>
+          </div>
+          <div class="detail-actions">
+            <label class="switch-label">启用
+              <button class="switch switch-sm" role="switch" aria-checked="${p.enabled}" title="${p.enabled ? "停用" : "启用"}"
+                onclick="protoToggleProvider(${p.id})"></button>
+            </label>
+            <button class="icon-btn" title="同步模型" onclick="protoSync(${p.id})"><i data-lucide="refresh-cw"></i></button>
+            <button class="icon-btn" title="测试连接" onclick="protoOpenProvider(${p.id},'diagnostics')"><i data-lucide="play"></i></button>
+            <button class="icon-btn" title="编辑供应商" onclick="protoEdit(${p.id})"><i data-lucide="pencil"></i></button>
+            <button class="icon-btn danger" title="删除供应商" onclick="protoDelete(${p.id})"><i data-lucide="trash-2"></i></button>
+          </div>
+        </div>
+        ${!p.enabled ? `<div class="probe-bad" style="margin-bottom:10px">供应商已停用，用户端看不到其下任何模型。</div>` : ""}
+        ${p.enabled && p.models.filter((m) => m.enabled).length === 0 ? `<div class="probe-bad" style="margin-bottom:10px">还没有开放模型。用户端将无模型可选。</div>` : ""}
+        <div class="proto-tabs">
+          <button aria-selected="${tab === "overview"}" onclick="protoTab('overview')">概览</button>
+          <button aria-selected="${tab === "models"}" onclick="protoTab('models')">模型（${p.models.length}）</button>
+          <button aria-selected="${tab === "diagnostics"}" onclick="protoTab('diagnostics')">连接诊断</button>
+        </div>
+        ${tab === "overview" ? renderOverview(p) : tab === "models" ? renderModels(p) : renderDiagnostics(p)}`;
+      }
+
+      function renderDetailEmpty() {
+        return `<div class="proto-empty">
+          <div><div class="empty-icon"><i data-lucide="inbox"></i></div>
+          <b>选择一个供应商</b>
+          <p class="mini">左侧选择供应商查看详情；或点击右上角添加。</p>
+          <button class="btn btn-primary" onclick="protoAdd()">添加供应商</button></div>
+        </div>`;
+      }
+
+      function fmtTokens(v) {
+        if (typeof v !== "number" || v <= 0) return "未知";
+        return v.toLocaleString("en-US");
+      }
+
+      function capBadge(key, label, value) {
+        if (value === true) return `<span class="cap cap-y" title="${esc(key)}：支持">${esc(label)}</span>`;
+        if (value === false) return `<span class="cap cap-n" title="${esc(key)}：不支持">${esc(label)}</span>`;
+        return `<span class="cap cap-u" title="${esc(key)}：未知">${esc(label)}未知</span>`;
+      }
+
+      function lifecycleBadge(m) {
+        if (m.status === "deprecated") return `<span class="badge badge-warn">将下线${m.successor ? " → " + esc(m.successor) : ""}</span>`;
+        if (m.status === "retired") return `<span class="badge badge-bad">已退休</span>`;
+        return `<span class="badge badge-ok">active</span>`;
+      }
+
+      function renderDetail() {
+        const p = activeProvider();
+        if (!p) return renderList();
+        const st = providerStatus(p);
+        const tab = protoState.tab;
+        return `<div class="proto-page">
+          <div class="proto-head">
+            <div style="min-width: 0">
+              <div class="row wrapflex">
+                <button class="btn" onclick="protoBack()" aria-label="返回列表"><i data-lucide="arrow-left"></i></button>
+                <b class="proto-title">${esc(p.name)}</b>
+                <span class="badge ${p.protocol === "anthropic" ? "badge-violet" : "badge-info"}">${p.protocol === "anthropic" ? "Anthropic" : "OpenAI"}</span>
+                ${wireBadge(p)}
+                <span class="${st.cls}">${st.label}</span>
+              </div>
+              <div class="proto-meta mono" style="margin-top: 3px">${esc(p.base)}</div>
+            </div>
+            <div class="proto-toolbar">
+              <button class="btn btn-outline" onclick="protoToggleProvider(${p.id})">${p.enabled ? "停用" : "启用"}</button>
+              <button class="btn btn-outline" onclick="protoSync(${p.id})">同步模型</button>
+              <button class="btn btn-outline" onclick="protoOpenProvider(${p.id},'diagnostics')">测试</button>
+              <button class="btn btn-outline" onclick="protoEdit(${p.id})">编辑</button>
+            </div>
+          </div>
+          ${!p.enabled ? `<div class="probe-warn probe-bad" style="margin-bottom: 10px">供应商已停用，用户端看不到其下任何模型。</div>` : ""}
+          ${p.enabled && p.models.filter((m) => m.enabled).length === 0 ? `<div class="probe-bad" style="margin-bottom: 10px">还没有开放模型。用户端将无模型可选。</div>` : ""}
+          <div class="proto-tabs">
+            <button aria-selected="${tab === "overview"}" onclick="protoTab('overview')">概览</button>
+            <button aria-selected="${tab === "models"}" onclick="protoTab('models')">模型（${p.models.length}）</button>
+            <button aria-selected="${tab === "diagnostics"}" onclick="protoTab('diagnostics')">连接诊断</button>
+          </div>
+          ${tab === "overview" ? renderOverview(p) : tab === "models" ? renderModels(p) : renderDiagnostics(p)}
+        </div>`;
+      }
+
+      function renderOverview(p) {
+        const unknown = p.models.filter((m) => Object.values(m.caps).some((v) => v === null)).length;
+        const deprecated = p.models.filter((m) => m.status !== "active").length;
+        return `<div class="grid g2">
+          <div class="proto-card">
+            <div class="proto-card-title"><i data-lucide="plug"></i>连接</div>
+            <dl class="kv" style="margin-top: 10px">
+              <dt>调用接口</dt><dd>${p.protocol === "anthropic" ? "Messages（固定）" : p.apiStyle === "auto" ? "自动：按模型" : p.apiStyle === "chat" ? "Chat Completions（已固定）" : "Responses（已固定）"}</dd>
+              <dt>鉴权方式</dt><dd>${esc(p.auth === "auto" ? "自动" : p.auth)}</dd>
+              <dt>实际前缀</dt><dd class="mono">${esc(p.probe.resolved ? p.probe.resolved.prefix : "未探测")}</dd>
+              <dt>API 版本</dt><dd>${esc(p.apiVersion || "—")}</dd>
+              <dt>参数模式</dt><dd>${esc(p.paramMode)}</dd>
+              <dt>最近探测</dt><dd>${esc(p.probe.checkedAt || "从未")} · ${esc(p.probe.message || "未探测")}</dd>
+            </dl>
+            <div style="margin-top: 10px"><button class="btn btn-outline" onclick="protoProbe(${p.id})"><i data-lucide="radar"></i>重新探测</button></div>
+          </div>
+          <div class="proto-card">
+            <div class="proto-card-title"><i data-lucide="boxes"></i>模型</div>
+            <dl class="kv" style="margin-top: 10px">
+              <dt>总数 / 已开放</dt><dd>${p.models.length} / ${p.models.filter((m) => m.enabled).length}</dd>
+              <dt>未知能力</dt><dd>${unknown} 个模型至少一项未知</dd>
+              <dt>生命周期</dt><dd>${deprecated} 个模型非 active</dd>
+              <dt>最近同步</dt><dd>${esc(p.lastSync)}</dd>
+            </dl>
+            ${deprecated > 0 ? `<div class="probe-bad" style="margin-top: 10px">有 ${deprecated} 个模型将下线或已退休，建议迁移到 successor。</div>` : ""}
+          </div>
+          <div class="proto-card note" style="grid-column: 1 / -1">
+            <div class="proto-card-title"><i data-lucide="eye"></i>为什么这里不显示「Key」</div>
+            <p class="proto-meta">API Key 只存密文；页面只显示「已配置」。探测与调用都在后端解密，前端看不到明文。</p>
+            <div class="note-txt">设计：高级设置只回显「已配置 / 缺失」，编辑时留空表示保留；不提供查看明文入口。</div>
+          </div>
+        </div>`;
+      }
+
+      function filteredModels(p) {
+        const q = protoState.modelQuery.toLowerCase().trim();
+        return p.models.filter((m) => {
+          if (q && !m.id.toLowerCase().includes(q) && !m.name.toLowerCase().includes(q)) return false;
+          if (protoState.modelType && m.type !== protoState.modelType) return false;
+          if (protoState.modelWire && m.wire !== protoState.modelWire) return false;
+          if (protoState.modelStatus && m.status !== protoState.modelStatus) return false;
+          return true;
+        });
+      }
+
+      function renderModels(p) {
+        return `<div class="detail-pane">
+          <div class="proto-toolbar" style="margin-bottom:8px">
+            <input class="input" style="max-width:240px" placeholder="模型 ID 或展示名" value="${esc(protoState.modelQuery)}"
+              oninput="protoState.modelQuery=this.value; renderModelTable()" />
+            <select class="select" style="max-width:120px" onchange="protoState.modelType=this.value; renderModelTable()">
+              <option value="" ${protoState.modelType === "" ? "selected" : ""}>全部类型</option>
+              <option value="chat" ${protoState.modelType === "chat" ? "selected" : ""}>对话</option>
+              <option value="embedding" ${protoState.modelType === "embedding" ? "selected" : ""}>嵌入</option>
+            </select>
+            <select class="select" style="max-width:140px" onchange="protoState.modelWire=this.value; renderModelTable()">
+              <option value="" ${protoState.modelWire === "" ? "selected" : ""}>全部接口</option>
+              <option value="openai-chat" ${protoState.modelWire === "openai-chat" ? "selected" : ""}>Chat</option>
+              <option value="openai-responses" ${protoState.modelWire === "openai-responses" ? "selected" : ""}>Responses</option>
+              <option value="anthropic-messages" ${protoState.modelWire === "anthropic-messages" ? "selected" : ""}>Messages</option>
+            </select>
+            <select class="select" style="max-width:140px" onchange="protoState.modelStatus=this.value; renderModelTable()">
+              <option value="" ${protoState.modelStatus === "" ? "selected" : ""}>全部生命周期</option>
+              <option value="active" ${protoState.modelStatus === "active" ? "selected" : ""}>active</option>
+              <option value="deprecated" ${protoState.modelStatus === "deprecated" ? "selected" : ""}>deprecated</option>
+            </select>
+            <div class="spacer"></div>
+          </div>
+          <div class="proto-table-wrap">
+            <table class="proto-table">
+              <thead><tr><th>模型</th><th>调用接口</th><th>类型</th><th>能力</th><th>上下文</th><th>生命周期</th><th>开放</th><th>操作</th></tr></thead>
+              <tbody id="protoModelBody"></tbody>
+            </table>
+          </div>
+          <p class="mini" style="margin-top:8px">能力未知显示黄色「未知」，不冒充不支持。点行打开只读详情；开关直接切换开放状态。</p>
+        </div>`;
+      }
+
+      function renderModelTable() {
+        const body = $("#protoModelBody");
+        if (!body) return;
+        const p = activeProvider();
+        if (!p) return;
+        const items = filteredModels(p);
+        body.innerHTML = items.length === 0
+          ? `<tr><td colspan="8" class="muted" style="padding:18px">没有匹配的模型。</td></tr>`
+          : items.map((m) => `<tr class="clickable" onclick="protoOpenModel(${jsArg(m.id)})">
+              <td><b>${esc(m.name)}</b><div class="mini mono">${esc(m.id)}</div></td>
+              <td><span class="badge ${m.wire === "openai-responses" ? "badge-violet" : m.wire === "anthropic-messages" ? "badge-info" : "badge"}">${m.wire === "openai-responses" ? "Responses" : m.wire === "anthropic-messages" ? "Messages" : "Chat"}</span>${m.wireSource === "provider" ? `<div class="mini">已固定</div>` : ""}</td>
+              <td>${esc(m.type)}</td>
+              <td><div class="row" style="gap:3px">${capBadge("vision", "视觉", m.caps.vision)}${capBadge("tools", "工具", m.caps.tools)}${capBadge("reasoning", "推理", m.caps.reasoning)}${capBadge("streaming", "流式", m.caps.streaming)}${capBadge("json", "JSON", m.caps.json_mode)}</div></td>
+              <td class="mono">${fmtTokens(m.input)} / ${fmtTokens(m.output)}</td>
+              <td>${lifecycleBadge(m)}</td>
+              <td><button class="switch switch-sm" role="switch" aria-checked="${m.enabled}" title="${m.enabled ? "停用" : "开放"}"
+                onclick="event.stopPropagation(); protoToggleModel(${jsArg(m.id)})"></button></td>
+              <td><button class="icon-btn" title="模型详情" onclick="event.stopPropagation(); protoOpenModel(${jsArg(m.id)})"><i data-lucide="eye"></i></button></td>
+            </tr>`).join("");
+        icons();
+      }
+
+      function renderDiagnostics(p) {
+        const attempts = p.probe.attempts || [];
+        return `<div class="grid g2">
+          <div class="proto-card">
+            <div class="proto-card-title"><i data-lucide="radar"></i>探测摘要</div>
+            <dl class="kv" style="margin-top: 10px">
+              <dt>状态</dt><dd>${p.probe.status === "ok" ? `<span class="badge badge-ok">成功</span>` : p.probe.status === "failed" ? `<span class="badge badge-bad">失败</span>` : `<span class="badge badge-warn">未探测</span>`} ${esc(p.probe.message || "")}</dd>
+              <dt>时间</dt><dd>${esc(p.probe.checkedAt || "从未")}</dd>
+              <dt>实际前缀</dt><dd class="mono">${esc(p.probe.resolved ? p.probe.resolved.prefix : "—")}</dd>
+              <dt>模型接口</dt><dd class="mono">${esc(p.probe.resolved ? p.probe.resolved.modelsURL : "—")}</dd>
+              <dt>鉴权</dt><dd>${esc(p.probe.resolved ? p.probe.resolved.auth : "—")}</dd>
+            </dl>
+            <div class="row" style="margin-top: 10px">
+              <button class="btn btn-outline" onclick="protoProbe(${p.id})"><i data-lucide="refresh-cw"></i>重新探测</button>
+              <button class="btn btn-outline" onclick="protoSync(${p.id})">重新同步</button>
+            </div>
+          </div>
+          <div class="proto-card">
+            <div class="proto-card-title"><i data-lucide="list-tree"></i>候选地址</div>
+            ${attempts.length === 0 ? `<p class="proto-meta">尚未探测。</p>` : `<div class="proto-table-wrap" style="margin-top: 8px"><table class="proto-table" style="min-width: 420px">
+              <thead><tr><th>地址</th><th>HTTP</th><th>结果</th></tr></thead>
+              <tbody>${attempts.map((a) => `<tr><td class="mono" style="max-width: 260px; overflow-wrap: anywhere">${esc(a.url)}</td><td>${a.status}</td><td>${a.result === "ok" ? `<span class="badge badge-ok">命中 · ${a.modelCount || 0} 个模型</span>` : `<span class="badge badge-bad">${esc(a.result)}</span>`}</td></tr>`).join("")}</tbody>
+            </table></div>`}
+          </div>
+          <div class="proto-card note" style="grid-column: 1 / -1">
+            <div class="proto-card-title"><i data-lucide="flask-conical"></i>连接测试</div>
+            <p class="proto-meta">结果只用于排障，不写入模型能力。会产生少量 token 费用。</p>
+            <div id="diagChecks" class="row wrapflex" style="margin-top: 10px; gap: 14px">
+              <label class="checkline"><input type="checkbox" value="chat" checked />基础对话</label>
+              <label class="checkline"><input type="checkbox" value="stream" checked />流式</label>
+              <label class="checkline"><input type="checkbox" value="tools" checked />工具调用</label>
+              <label class="checkline"><input type="checkbox" value="vision" />视觉（可选）</label>
+              <label class="checkline"><input type="checkbox" value="json" />JSON（可选）</label>
+            </div>
+            <div class="row" style="margin-top: 10px">
+              <button class="btn btn-primary" onclick="protoRunTest()" ${protoState.testing ? "disabled" : ""}>
+                ${protoState.testing ? `<span class="spinner"></span>测试中…` : "运行测试"}
+              </button>
+            </div>
+            ${protoState.testResult ? `<div class="sep"></div><div class="proto-card-title">结果 · <span class="mono">${esc(protoState.testResult.model || "未选模型")}</span></div>
+              <div class="proto-table-wrap" style="margin-top: 8px"><table class="proto-table"><thead><tr><th>检查项</th><th>状态</th><th>耗时</th><th>说明</th></tr></thead><tbody>
+              ${protoState.testResult.checks.map((c) => `<tr><td>${esc(c.name)}</td><td>${c.status === "ok" ? `<span class="badge badge-ok">通过</span>` : c.status === "skipped" ? `<span class="badge badge-warn">跳过</span>` : `<span class="badge badge-bad">失败</span>`}</td><td class="mono">${c.latency ? c.latency + " ms" : "—"}</td><td>${esc(c.message)}</td></tr>`).join("")}</tbody></table></div>` : ""}
+            <div class="note-txt">设计：测试项按模型能力决定「运行 / 跳过」；失败只展示错误码与原因，不把一次故障固化成「不支持」。</div>
+          </div>
+        </div>`;
+      }
+
+      function renderFormModal() {
+        const f = protoState.form;
+        if (!f) return "";
+        const isEdit = Boolean(f.id);
+        const probe = protoState.formProbe;
+        const sync = protoState.formSync;
+        return `<div class="modal-bg" onclick="if(event.target===this) protoCloseForm()">
+          <div class="modal" onclick="event.stopPropagation()">
+            <div class="proto-head" style="margin-bottom: 10px">
+              <div><div class="proto-title">${isEdit ? "编辑供应商" : "添加供应商"}</div>
+              <div class="proto-meta">先选渠道，填入 Key；高级设置里可改调用接口、鉴权与端点。</div></div>
+              <button class="btn" onclick="protoCloseForm()" aria-label="关闭"><i data-lucide="x"></i></button>
+            </div>
+            <div class="form-grid">
+              <div class="field full">
+                <label>渠道</label>
+                <div class="seg">
+                  <button aria-pressed="${f.protocol === "openai"}" onclick="protoSetChannel('openai')">OpenAI</button>
+                  <button aria-pressed="${f.protocol === "anthropic"}" onclick="protoSetChannel('anthropic')">Anthropic</button>
+                </div>
+              </div>
+              <div class="field"><label>名称</label><input class="input" value="${esc(f.name)}" oninput="protoState.form.name=this.value" placeholder="例如 OpenAI 生产" /></div>
+              <div class="field"><label>状态</label><select class="select" onchange="protoState.form.enabled=this.value==='1'"><option value="1" ${f.enabled ? "selected" : ""}>启用</option><option value="0" ${!f.enabled ? "selected" : ""}>停用</option></select></div>
+              <div class="field full"><label>根地址</label><input class="input mono" value="${esc(f.base)}" oninput="protoState.form.base=this.value; updateFormPreview()" placeholder="https://api.openai.com/v1" /></div>
+              <div class="field full"><label>API Key ${isEdit ? "（留空不修改）" : ""}</label><input class="input" type="password" value="${esc(f.key)}" oninput="protoState.form.key=this.value" autocomplete="off" /></div>
+            </div>
+            <p id="formPreview" class="mini" style="margin-top: 6px"></p>
+            <details class="details" style="margin-top: 10px" ${protoState.advanced ? "open" : ""} ontoggle="protoState.advanced=this.open">
+              <summary>高级设置 · 调用接口、鉴权、端点风格、API 版本、参数模式</summary>
+              <div class="form-grid">
+                <div class="field"><label>调用接口</label>
+                  <select class="select" ${f.protocol === "anthropic" ? "disabled" : ""} onchange="protoState.form.apiStyle=this.value">
+                    <option value="auto" ${f.apiStyle === "auto" ? "selected" : ""}>自动（按模型）</option>
+                    <option value="chat" ${f.apiStyle === "chat" ? "selected" : ""}>Chat Completions</option>
+                    <option value="responses" ${f.apiStyle === "responses" ? "selected" : ""}>Responses</option>
+                  </select>
+                </div>
+                <div class="field"><label>鉴权方式</label>
+                  <select class="select" onchange="protoState.form.auth=this.value">
+                    <option value="auto" ${f.auth === "auto" ? "selected" : ""}>自动</option>
+                    <option value="bearer" ${f.auth === "bearer" ? "selected" : ""}>Bearer</option>
+                    <option value="x-api-key" ${f.auth === "x-api-key" ? "selected" : ""}>x-api-key</option>
+                    <option value="api-key" ${f.auth === "api-key" ? "selected" : ""}>api-key</option>
+                  </select>
+                </div>
+                <div class="field"><label>端点风格</label>
+                  <select class="select" onchange="protoState.form.endpointStyle=this.value">
+                    <option value="auto" ${f.endpointStyle === "auto" ? "selected" : ""}>自动（探测决定）</option>
+                    <option value="with_version" ${f.endpointStyle === "with_version" ? "selected" : ""}>根地址已含版本段（原样）</option>
+                    <option value="without_version" ${f.endpointStyle === "without_version" ? "selected" : ""}>根地址不含版本段（补 /v1）</option>
+                  </select>
+                </div>
+                <div class="field"><label>API 版本</label><input class="input mono" value="${esc(f.apiVersion)}" oninput="protoState.form.apiVersion=this.value" placeholder="Anthropic: 2026-10-21" /></div>
+                <div class="field"><label>参数模式</label>
+                  <select class="select" onchange="protoState.form.paramMode=this.value">
+                    <option value="strict" ${f.paramMode === "strict" ? "selected" : ""}>严格（默认）</option>
+                    <option value="drop" ${f.paramMode === "drop" ? "selected" : ""}>丢弃不支持</option>
+                    <option value="allowlist" ${f.paramMode === "allowlist" ? "selected" : ""}>白名单</option>
+                  </select>
+                </div>
+                <div class="field full"><label>参数白名单（仅白名单模式使用）</label><input class="input mono" value="${esc(f.allowlist || "")}" oninput="protoState.form.allowlist=this.value" placeholder="max_completion_tokens, temperature" /></div>
+              </div>
+              <p class="mini" style="margin-top: 8px">GPT-6 Astra / GPT-6.1 Sol 的工具调用需要 Responses；第三方兼容端点可用「自动 + 自定义根地址」接入。</p>
+            </details>
+            <div id="formProbe">${renderFormProbe(probe, sync)}</div>
+            ${protoState.formError ? `<p class="mini" style="color: rgb(var(--bad)); margin-top: 8px">${esc(protoState.formError)}</p>` : ""}
+            <div class="row" style="justify-content: flex-end; margin-top: 12px">
+              <button class="btn btn-outline" onclick="protoCloseForm()">取消</button>
+              <button class="btn btn-primary" onclick="protoSave()" ${protoState.formBusy ? "disabled" : ""}>${protoState.formBusy ? "保存中…" : "保存并探测"}</button>
+            </div>
+            <div class="note-txt">设计：默认只填渠道/名称/根地址/Key；高级项折叠。保存后探测，失败时保留对话框并展开高级设置，避免管理员「保存成功但不可用」。</div>
+          </div>
+        </div>`;
+      }
+
+      function renderFormProbe(probe, sync) {
+        if (!probe) return `<p class="mini" style="margin-top: 10px">保存后会探测模型列表与鉴权，不发起付费对话。</p>`;
+        if (probe.status === "probing") return `<div class="probe-wait" style="margin-top: 10px"><span class="spinner" style="display:inline-block;vertical-align:-2px"></span> 正在探测候选端点与鉴权…</div>`;
+        if (probe.status === "failed") {
+          return `<div class="probe-bad" style="margin-top: 10px">
+            <b>探测失败：</b>${esc(probe.message)}<br />
+            <span class="mini">${esc(probe.hint || "检查根地址是否包含正确版本段，或切换鉴权方式后重试。")}</span>
+          </div>`;
+        }
+        const resolved = probe.resolved || {};
+        return `<div class="probe-ok" style="margin-top: 10px">
+          <b>连接成功</b> · 模型 ${probe.modelCount} 个<br />
+          <span class="mini mono">模型接口：${esc(resolved.modelsURL || "")}<br />鉴权：${esc(resolved.auth || "")} · 版本：${esc(resolved.apiVersion || "—")}</span>
+          ${sync ? `<div class="mini" style="margin-top: 4px">${sync.status === "syncing" ? `<span class="spinner" style="display:inline-block;vertical-align:-2px"></span> 正在同步模型…` : sync.status === "done" ? `同步完成：新增 ${sync.result.added}，更新 ${sync.result.updated}，删除 ${sync.result.deleted}` : ""}</div>` : ""}
+        </div>`;
+      }
+
+      function updateFormPreview() {
+        const el = $("#formPreview");
+        if (!el || !protoState.form) return;
+        const n = normalizeBase(protoState.form.base);
+        el.textContent = `探测候选：${n.candidates.join("  →  ")}`;
+      }
+
+      function protoAdd() {
+        protoState.formOpen = true;
+        protoState.form = {
+          id: null,
+          name: "",
+          protocol: "openai",
+          base: "https://api.openai.com/v1",
+          key: "",
+          enabled: true,
+          apiStyle: "auto",
+          auth: "auto",
+          endpointStyle: "auto",
+          apiVersion: "",
+          paramMode: "strict",
+          allowlist: "",
+        };
+        protoState.advanced = false;
+        protoState.formProbe = null;
+        protoState.formSync = null;
+        protoState.formError = "";
+        protoState.formBusy = false;
+        renderProto();
+      }
+
+      function protoEdit(id) {
+        const p = protoState.providers.find((x) => x.id === id);
+        if (!p) return;
+        protoState.formOpen = true;
+        protoState.form = {
+          id: p.id,
+          name: p.name,
+          protocol: p.protocol,
+          base: p.base,
+          key: "",
+          enabled: p.enabled,
+          apiStyle: p.apiStyle,
+          auth: p.auth,
+          endpointStyle: p.endpointStyle,
+          apiVersion: p.apiVersion,
+          paramMode: p.paramMode,
+          allowlist: p.allowlist || "",
+        };
+        protoState.advanced = p.probe.status === "failed";
+        protoState.formProbe = p.probe.status === "failed" ? { status: "failed", message: p.probe.message, hint: "修改根地址或鉴权后重新保存探测。" } : null;
+        protoState.formSync = null;
+        protoState.formError = "";
+        protoState.formBusy = false;
+        renderProto();
+      }
+
+      function protoCloseForm() {
+        protoState.formOpen = false;
+        protoState.form = null;
+        protoState.formProbe = null;
+        protoState.formSync = null;
+        protoState.formError = "";
+        protoState.formBusy = false;
+        renderProto();
+      }
+
+      function protoSetChannel(protocol) {
+        const f = protoState.form;
+        if (!f) return;
+        const openaiDefault = "https://api.openai.com/v1";
+        const anthropicDefault = "https://api.anthropic.com";
+        if (protocol !== f.protocol) {
+          if (!f.base || f.base === openaiDefault || f.base === anthropicDefault) {
+            f.base = protocol === "openai" ? openaiDefault : anthropicDefault;
+          }
+          f.auth = "auto";
+          f.apiVersion = protocol === "anthropic" ? "2026-10-21" : "";
+          f.apiStyle = protocol === "anthropic" ? "auto" : f.apiStyle;
+        }
+        f.protocol = protocol;
+        renderProto();
+      }
+
+      function protoSave() {
+        const f = protoState.form;
+        if (!f || protoState.formBusy) return;
+        if (!f.name.trim()) { protoState.formError = "请填写名称"; renderProto(); return; }
+        if (!f.base.trim()) { protoState.formError = "请填写根地址"; renderProto(); return; }
+        if (!f.id && !f.key.trim()) { protoState.formError = "新增供应商必须填写 API Key"; renderProto(); return; }
+        protoState.formError = "";
+        protoState.formBusy = true;
+        protoState.formProbe = { status: "probing" };
+        protoState.formSync = null;
+        const isNew = !f.id;
+        renderProto();
+
+        setTimeout(() => {
+          const badHost = /bad|gateway\.example\.com/i.test(f.base);
+          const badKey = f.key === "bad";
+          if (badHost || badKey) {
+            const message = badHost ? "404 未找到模型接口" : "401 鉴权失败";
+            const hint = badHost
+              ? "检查根地址是否包含正确版本段，或是否多写了 /chat/completions、/messages。"
+              : "检查 Key 是否有效；兼容端点可在高级设置切换 Bearer / x-api-key。";
+            const probe = {
+              status: "failed",
+              checkedAt: nowText(),
+              message,
+              hint,
+              modelCount: 0,
+              attempts: badHost
+                ? [{ url: normalizeBase(f.base).candidates[0] || f.base + "/models", method: "GET", status: 404, result: "not_found" }]
+                : [{ url: normalizeBase(f.base).candidates[0] || f.base + "/models", method: "GET", status: 401, result: "unauthorized" }],
+              resolved: null,
+            };
+            if (f.id) {
+              const p = protoState.providers.find((x) => x.id === f.id);
+              if (p) {
+                const switched = p.protocol !== f.protocol;
+                if (p.probe && p.probe.resolved) probe.resolved = p.probe.resolved;
+                Object.assign(p, {
+                  name: f.name, protocol: f.protocol, base: f.base, auth: f.auth, apiStyle: f.apiStyle,
+                  endpointStyle: f.endpointStyle, apiVersion: f.apiVersion, paramMode: f.paramMode,
+                  enabled: f.enabled, probe,
+                  ...(switched ? { models: [], lastSync: "从未" } : {}),
+                });
+              }
+            } else {
+              const id = newProtoID();
+              protoState.providers.push({ id, name: f.name, protocol: f.protocol, apiStyle: f.apiStyle, base: f.base, auth: f.auth, endpointStyle: f.endpointStyle, apiVersion: f.apiVersion, paramMode: f.paramMode, enabled: f.enabled, models: [], lastSync: "从未", probe });
+              protoState.form.id = id;
+            }
+            protoState.formBusy = false;
+            protoState.formProbe = probe;
+            protoState.advanced = true;
+            renderProto();
+            return;
+          }
+
+          const n = normalizeBase(f.base);
+          const prefix = n.hasVer ? n.base : n.base + "/v1";
+          const resolved = {
+            prefix,
+            modelsURL: prefix + "/models",
+            auth: f.auth === "auto" ? (f.protocol === "anthropic" ? "x-api-key" : "bearer") : f.auth,
+            apiVersion: f.protocol === "anthropic" ? (f.apiVersion || "2026-10-21") : "",
+          };
+          const existing = f.id ? protoState.providers.find((x) => x.id === f.id) : null;
+          const protocolChanged = existing ? existing.protocol !== f.protocol : false;
+          const models = existing && existing.models.length > 0 && !protocolChanged ? existing.models : seedModels(f.protocol);
+          const probes = {
+            status: "ok",
+            checkedAt: nowText(),
+            message: "连接成功",
+            modelCount: f.protocol === "anthropic" ? 12 : 89,
+            attempts: [
+              ...(n.hasVer ? [] : [{ url: n.base + "/models", method: "GET", status: 404, result: "not_found" }]),
+              { url: prefix + "/models", method: "GET", status: 200, result: "ok", modelCount: f.protocol === "anthropic" ? 12 : 89 },
+            ],
+            resolved,
+          };
+          protoState.formProbe = probes;
+          protoState.formSync = { status: "syncing" };
+          if (f.id) {
+            const p = protoState.providers.find((x) => x.id === f.id);
+            if (p) Object.assign(p, { name: f.name, protocol: f.protocol, base: f.base, auth: f.auth, apiStyle: f.apiStyle, endpointStyle: f.endpointStyle, apiVersion: f.apiVersion, paramMode: f.paramMode, enabled: f.enabled, probe: probes, models, ...(protocolChanged ? { lastSync: nowText() } : {}) });
+          } else {
+            const id = newProtoID();
+            protoState.providers.push({ id, name: f.name, protocol: f.protocol, apiStyle: f.apiStyle, base: f.base, auth: f.auth, endpointStyle: f.endpointStyle, apiVersion: f.apiVersion, paramMode: f.paramMode, enabled: f.enabled, models, lastSync: nowText(), probe: probes });
+            protoState.form.id = id;
+          }
+          protoState.formBusy = false;
+          renderProto();
+
+          setTimeout(() => {
+            const p = protoState.providers.find((x) => x.id === f.id);
+            if (!p) return;
+            p.lastSync = nowText();
+            const added = isNew ? models.length : 0;
+            protoState.formSync = { status: "done", result: { added, updated: isNew ? 0 : models.length, deleted: 0 } };
+            renderProto();
+            toast("模型同步完成");
+          }, 800);
+        }, 700);
+      }
+
+      function protoOpenProvider(id, tab) {
+        protoState.activeId = id;
+        protoState.view = "detail";
+        protoState.tab = tab || "overview";
+        protoState.drawerModelId = null;
+        protoState.testResult = null;
+        protoState.testing = false;
+        renderProto();
+      }
+
+      function protoBack() {
+        protoState.view = "list";
+        protoState.activeId = null;
+        protoState.drawerModelId = null;
+        protoState.testResult = null;
+        protoState.testing = false;
+        renderProto();
+      }
+
+      function protoTab(tab) {
+        protoState.tab = tab;
+        renderProto();
+      }
+
+      function protoToggleProvider(id) {
+        const p = protoState.providers.find((x) => x.id === id);
+        if (!p) return;
+        p.enabled = !p.enabled;
+        toast(p.enabled ? "供应商已启用" : "供应商已停用");
+        renderProto();
+      }
+
+      function protoDelete(id) {
+        const p = protoState.providers.find((x) => x.id === id);
+        if (!p) return;
+        if (!window.confirm(`删除「${p.name}」？其下模型会一并删除，用户偏好会失效并提示重新选择。`)) return;
+        protoState.providers = protoState.providers.filter((x) => x.id !== id);
+        if (protoState.activeId === id) {
+          protoState.activeId = null;
+          protoState.view = "list";
+          protoState.drawerModelId = null;
+        }
+        toast("供应商已删除");
+        renderProto();
+      }
+
+      function protoSync(id) {
+        const p = protoState.providers.find((x) => x.id === id);
+        if (!p) return;
+        if (p.probe.status === "failed") {
+          toast("同步失败：先修复连接再同步", "bad");
+          renderProto();
+          return;
+        }
+        p.lastSync = nowText();
+        if (p.models.length === 0 && p.protocol) p.models = seedModels(p.protocol);
+        toast("模型同步完成");
+        renderProto();
+      }
+
+      function protoProbe(id) {
+        const p = protoState.providers.find((x) => x.id === id);
+        if (!p) return;
+        toast("正在重新探测（示意）", "warn");
+        setTimeout(() => {
+          if (/bad|gateway\.example\.com/i.test(p.base)) {
+            p.probe = {
+              status: "failed",
+              checkedAt: nowText(),
+              message: "404 未找到模型接口",
+              modelCount: 0,
+              attempts: [{ url: normalizeBase(p.base).candidates[0] || p.base + "/models", method: "GET", status: 404, result: "not_found" }],
+              resolved: p.probe.resolved || null,
+            };
+            p.lastSync = "从未";
+            renderProto();
+            toast("探测失败：404", "bad");
+            return;
+          }
+          const n = normalizeBase(p.base);
+          const prefix = n.hasVer ? n.base : n.base + "/v1";
+          p.probe = {
+            status: "ok",
+            checkedAt: nowText(),
+            message: "连接成功",
+            modelCount: p.protocol === "anthropic" ? 12 : 89,
+            attempts: [
+              ...(n.hasVer ? [] : [{ url: n.base + "/models", method: "GET", status: 404, result: "not_found" }]),
+              { url: prefix + "/models", method: "GET", status: 200, result: "ok", modelCount: p.protocol === "anthropic" ? 12 : 89 },
+            ],
+            resolved: { prefix, modelsURL: prefix + "/models", auth: p.auth === "auto" ? (p.protocol === "anthropic" ? "x-api-key" : "bearer") : p.auth, apiVersion: p.protocol === "anthropic" ? (p.apiVersion || "2026-10-21") : "" },
+          };
+          p.lastSync = nowText();
+          renderProto();
+          toast("探测成功");
+        }, 700);
+      }
+
+      function protoToggleModel(id) {
+        const p = activeProvider();
+        if (!p) return;
+        const m = p.models.find((x) => x.id === id);
+        if (!m) return;
+        m.enabled = !m.enabled;
+        toast(m.enabled ? "模型已开放" : "模型已停用");
+        renderProto();
+      }
+
+      function protoOpenModel(id) {
+        protoState.drawerModelId = id;
+        renderProto();
+      }
+
+      function protoCloseModel() {
+        protoState.drawerModelId = null;
+        renderProto();
+      }
+
+      function renderDrawer() {
+        const p = activeProvider();
+        if (!p) return "";
+        const m = p.models.find((x) => x.id === protoState.drawerModelId);
+        if (!m) return "";
+        const source = m.wireSource === "provider" ? "渠道固定" : m.wireSource === "catalog" ? "目录" : m.wireSource === "family" ? "家族规则" : "默认";
+        return `<div class="drawer-bg" onclick="if(event.target===this) protoCloseModel()">
+          <div class="drawer" onclick="event.stopPropagation()">
+            <div class="proto-head" style="margin-bottom: 8px">
+              <div><div class="proto-title">${esc(m.name)}</div><div class="proto-meta mono">${esc(m.id)}</div></div>
+              <button class="btn" onclick="protoCloseModel()" aria-label="关闭"><i data-lucide="x"></i></button>
+            </div>
+            <div class="row wrapflex" style="margin-bottom: 10px">
+              <span class="badge ${m.wire === "openai-responses" ? "badge-violet" : m.wire === "anthropic-messages" ? "badge-info" : "badge"}">${m.wire === "openai-responses" ? "Responses" : m.wire === "anthropic-messages" ? "Messages" : "Chat"}</span>
+              ${lifecycleBadge(m)}
+              ${m.enabled ? `<span class="badge badge-ok">已开放</span>` : `<span class="badge">已停用</span>`}
+            </div>
+            <div class="proto-card">
+              <div class="proto-card-title">限制</div>
+              <dl class="kv" style="margin-top: 8px">
+                <dt>总上下文</dt><dd class="mono">${fmtTokens(m.context)}</dd>
+                <dt>最大输入</dt><dd class="mono">${fmtTokens(m.input)}</dd>
+                <dt>最大输出</dt><dd class="mono">${fmtTokens(m.output)}</dd>
+                <dt>调用接口来源</dt><dd>${esc(source)}</dd>
+                <dt>迁移建议</dt><dd>${m.successor ? esc(m.successor) : "—"}</dd>
+              </dl>
+            </div>
+            <div class="proto-card">
+              <div class="proto-card-title">能力与来源</div>
+              <div class="proto-table-wrap" style="margin-top: 8px">
+                <table class="proto-table" style="min-width: 360px">
+                  <thead><tr><th>能力</th><th>状态</th><th>来源</th></tr></thead>
+                  <tbody>
+                    ${["vision", "tools", "reasoning", "streaming", "json_mode"].map((k) => {
+                      const label = { vision: "视觉", tools: "工具", reasoning: "推理", streaming: "流式", json_mode: "JSON" }[k];
+                      const v = m.caps[k];
+                      const src = m.wireSource === "provider" ? "供应商" : v === null ? "未知" : "目录";
+                      return `<tr><td>${label}</td><td>${v === true ? `<span class="badge badge-ok">支持</span>` : v === false ? `<span class="badge">不支持</span>` : `<span class="badge badge-warn">未知</span>`}</td><td>${src}</td></tr>`;
+                    }).join("")}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <div class="proto-card">
+              <div class="proto-card-title">参数策略</div>
+              <dl class="kv" style="margin-top: 8px">
+                <dt>max_tokens 键</dt><dd class="mono">${m.wire === "openai-responses" ? "max_output_tokens" : m.wire === "openai-chat" ? "max_completion_tokens" : "max_tokens"}</dd>
+                <dt>system 角色</dt><dd class="mono">${m.wire === "openai-responses" ? "instructions" : m.wire === "openai-chat" ? "developer / system" : "顶层 system"}</dd>
+                <dt>温度</dt><dd>${m.wire === "anthropic-messages" ? "0..1" : "模型声明支持才发"}</dd>
+                <dt>推理</dt><dd class="mono">${m.wire === "openai-responses" ? "reasoning.effort" : m.wire === "anthropic-messages" ? "thinking + output_config.effort" : "reasoning_effort"}</dd>
+              </dl>
+            </div>
+            <div class="callout c-info" style="margin-top: 10px">
+              <i data-lucide="lock"></i>
+              <div><b>只读。</b>能力由供应商声明与内置目录自动识别；手工修改会让同步结果与展示不一致。目录更新后重新同步即可。</div>
+            </div>
+            <div class="row" style="justify-content: flex-end; margin-top: 12px">
+              <button class="btn btn-outline" onclick="protoCloseModel()">关闭</button>
+              <button class="btn btn-primary" onclick="protoCloseModel(); protoTab('diagnostics')">去测试</button>
+            </div>
+            <div class="note-txt">设计：模型抽屉只读，没有「保存元数据」入口；这是对用户「不允许人工校正」决定的直接界面表达。</div>
+          </div>
+        </div>`;
+      }
+
+      function protoRunTest() {
+        const p = activeProvider();
+        if (!p) return;
+        const model = p.models.find((m) => m.type === "chat" && m.enabled) || p.models.find((m) => m.type === "chat");
+        if (!model) { toast("没有可测试的对话模型", "bad"); return; }
+        const checks = $$("#diagChecks input:checked").map((x) => x.value);
+        if (checks.length === 0) { toast("至少勾选一个检查项", "warn"); return; }
+        protoState.testing = true;
+        protoState.testResult = null;
+        renderProto();
+        setTimeout(() => {
+          protoState.testing = false;
+          const results = checks.map((name) => {
+            if (p.probe.status === "failed") {
+              return { name, status: "failed", latency: 0, message: p.probe.message === "401 鉴权失败" ? "30002 鉴权失败" : "30015 接口与配置不匹配" };
+            }
+            if (model.id.includes("private")) {
+              return name === "vision" || name === "json"
+                ? { name, status: "skipped", latency: 0, message: "模型能力未知，跳过" }
+                : { name, status: "failed", latency: 0, message: "30015 未识别模型，无法确认接口" };
+            }
+            if (name === "vision" && model.caps.vision !== true) return { name, status: "skipped", latency: 0, message: "模型声明不支持视觉" };
+            if (name === "json" && model.caps.json_mode !== true) return { name, status: "skipped", latency: 0, message: "模型声明不支持 JSON" };
+            if (name === "tools" && model.caps.tools !== true) return { name, status: "skipped", latency: 0, message: "模型声明不支持工具" };
+            if (name === "stream" && model.caps.streaming !== true) return { name, status: "skipped", latency: 0, message: "模型声明不支持流式" };
+            return { name, status: "ok", latency: 180 + Math.floor(Math.random() * 240), message: name === "tools" ? "返回 tool_use / tool_calls" : name === "vision" ? "返回图片描述" : name === "stream" ? "收到 3 个文本增量" : name === "json" ? "JSON 可解析" : "返回 pong" };
+          });
+          protoState.testResult = { model: model.id, checks: results };
+          renderProto();
+          toast(results.every((r) => r.status !== "failed") ? "测试完成" : "测试有失败项", results.every((r) => r.status !== "failed") ? "ok" : "bad");
+        }, 900);
+      }
+
+      /* ================= 初始化 ================= */
+      renderDemo();
+      renderProto();
+      icons();
+    </script>
+  </body>
+</html>

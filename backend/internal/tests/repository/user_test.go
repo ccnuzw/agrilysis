@@ -24,7 +24,7 @@ func newRepo(t *testing.T) *repository.UserRepo {
 	if err != nil {
 		t.Fatalf("连接测试库失败: %v", err)
 	}
-	if err := db.Exec("TRUNCATE users RESTART IDENTITY").Error; err != nil {
+	if err := db.Exec("TRUNCATE users RESTART IDENTITY CASCADE").Error; err != nil {
 		t.Fatalf("清空 users 失败: %v", err)
 	}
 	return repository.NewUserRepo(repository.NewDB(db))

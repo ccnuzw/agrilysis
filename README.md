@@ -2,19 +2,19 @@
 
 > 农产品分析超级智能体。
 > 英文全称：**Super Intelligent Analyzer for Agricultural Products**。
-> 当前状态：**底座 + 账号与权限 + LLM 供应商管理已就绪，农产品分析业务尚未开始**。
-> 目标架构见 [docs/design/目标架构](docs/design/目标架构/目标架构.md)，本轮设计见 [用户与登录](docs/design/用户与登录/用户与登录.md) 与 [LLM 供应商](docs/design/LLM供应商/LLM供应商.md)。
+> 当前状态：**底座 + 账号与权限 + 模型供应商管理已就绪，农产品分析业务尚未开始**。
+> 目标架构见 [docs/design/目标架构](docs/design/目标架构/目标架构.md)，本轮设计见 [用户与登录](docs/design/用户与登录/用户与登录.md) 与 [模型供应商](docs/design/模型供应商/模型供应商.md)。
 
 本仓以 yumi 全栈底座为起点复制而来，不带旧项目的 Git 历史、归档与运行时数据。
 保留的是分层骨架、鉴权、迁移器、设计系统、规范与检查链；本轮补上角色与后台用户管理、
-LLM Provider（OpenAI / Anthropic）与管理界面；农产品分析业务尚未接入。
+模型供应商（OpenAI / Anthropic 协议）与管理界面；农产品分析业务尚未接入。
 
 ## 现在有什么
 
 | 部分 | 内容 |
 | --- | --- |
-| 后端 | Go + Gin 分层骨架；GORM + PostgreSQL + Redis；自研 HS256 JWT + bcrypt；角色（超管/管理员/用户）、令牌吊销、登录限流；LLM Provider（OpenAI / Anthropic，含 tool calling）；`/health` 存活、`/ready` 真探活 |
-| 前端 | React 19 + Vite + Tailwind 4 + shadcn/ui + Motion；三层 token、清透胶囊外壳、登录/注册/个人页、用户管理、LLM 供应商管理 |
+| 后端 | Go + Gin 分层骨架；GORM + PostgreSQL + Redis；自研 HS256 JWT + bcrypt；角色（超管/管理员/用户）、令牌吊销、登录限流；模型供应商（OpenAI / Anthropic 协议，含 tool calling）；`/health` 存活、`/ready` 真探活 |
+| 前端 | React 19 + Vite + Tailwind 4 + shadcn/ui + Motion；三层 token、清透胶囊外壳、登录/注册/个人页、用户管理、模型供应商与模型管理 |
 | 数据 | 自研迁移器（内嵌 SQL、advisory lock、checksum 防改） |
 | 部署 | Docker Compose（pg/redis/backend/web）+ 部署/升级/备份/回退脚本 |
 | 规范 | [docs/standards](docs/standards/README.md)：七篇，规则编号 A / E / R / U / T / G / V |
@@ -45,15 +45,11 @@ LLM Provider（OpenAI / Anthropic）与管理界面；农产品分析业务尚�
 ## 快速开始
 
 ```bash
-# 1. 起依赖（PostgreSQL:15432 / Redis:16380）
-cd backend && make db-up
-
-# 2. 后端：http://127.0.0.1:8080/health
-cd backend && make run
-
-# 3. 前端：http://127.0.0.1:5173（/api 代理到 :8080）
-cd web && bun install && bun run dev
+bash scripts/dev.sh   # Docker 只跑 PostgreSQL/Redis；前端 :5173、后端 :8080
 ```
+
+打开 **http://127.0.0.1:5173**。Ctrl-C 只停前后端，数据库容器保留；开发完要更新本地
+Docker 全栈时跑 `bash scripts/dev.sh docker`。需要手动分步启动见 [docs/development.md](docs/development.md)。
 
 本地登录需要数据库；未配置 `database.dsn` 时鉴权路由不注册，`/health` 仍可用。
 

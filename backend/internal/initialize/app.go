@@ -17,6 +17,7 @@ import (
 	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
 
+	"github.com/ccnuzw/agrilysis/internal/agent/llm"
 	"github.com/ccnuzw/agrilysis/internal/cache"
 	"github.com/ccnuzw/agrilysis/internal/config"
 	"github.com/ccnuzw/agrilysis/internal/middleware"
@@ -72,18 +73,22 @@ func New(cfg *config.Config) (*App, error) {
 
 	authLimiter := newAuthLimiter(cfg.Auth.RateLimit, rdb)
 	authSvc, accountSvc, userAdminSvc := newUserServices(repoDB, cfg.Auth, authLimiter)
-	llmSvc := newLLMService(repoDB, cfg.Auth.Secret)
+	providerSvc, err := newModelProviderService(repoDB, cfg.Auth.Secret)
+	if err != nil {
+		closeDB(db)
+		return nil, err
+	}
 
 	engine := router.New(router.Deps{
-		Logger:      log,
-		Config:      cfg,
-		Readiness:   newReadiness(repoDB, rdb),
-		Auth:        authSvc,
-		Account:     accountSvc,
-		UserAdmin:   userAdminSvc,
-		LLM:         llmSvc,
-		AuthStore:   newAuthStore(repoDB),
-		AuthLimiter: authLimiter,
+		Logger:         log,
+		Config:         cfg,
+		Readiness:      newReadiness(repoDB, rdb),
+		Auth:           authSvc,
+		Account:        accountSvc,
+		UserAdmin:      userAdminSvc,
+		ModelProviders: providerSvc,
+		AuthStore:      newAuthStore(repoDB),
+		AuthLimiter:    authLimiter,
 	})
 
 	srv := &http.Server{
@@ -138,13 +143,23 @@ func newAuthStore(repoDB *repository.DB) middleware.UserStateStore {
 	return repository.NewUserRepo(repoDB)
 }
 
-// newLLMService 组装 LLM 管理服务；没有数据库时返回 nil。
+// newModelProviderService 组装 模型管理服务；没有数据库时返回 nil。
 // 供应商密钥用主密钥派生出的 AES-256 密钥加密后落库，密钥本身不进数据库。
-func newLLMService(repoDB *repository.DB, masterSecret string) *service.LLMService {
+func newModelProviderService(repoDB *repository.DB, masterSecret string) (*service.ModelProviderService, error) {
 	if repoDB == nil {
-		return nil
+		return nil, nil
 	}
-	return service.NewLLMService(repository.NewLLMProviderRepo(repoDB), secret.DeriveKey(masterSecret))
+	catalog, err := llm.LoadFactsCatalog("")
+	if err != nil {
+		return nil, err
+	}
+	return service.NewModelProviderService(
+		repository.NewModelProviderRepo(repoDB),
+		repository.NewProviderModelRepo(repoDB),
+		repository.NewUserModelPreferenceRepo(repoDB),
+		secret.DeriveKey(masterSecret),
+		catalog,
+	), nil
 }
 
 // newAuthLimiter 按配置构造限流器：Redis 可用时跨实例共享，否则进程内。

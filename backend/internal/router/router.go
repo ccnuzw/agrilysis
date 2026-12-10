@@ -29,8 +29,8 @@ type Deps struct {
 	Account *service.AccountService
 	// UserAdmin 提供管理端用户管理。
 	UserAdmin *service.UserService
-	// LLM 提供管理端 LLM 供应商配置。
-	LLM *service.LLMService
+	// ModelProviders 提供模型供应商、模型目录与用户偏好。
+	ModelProviders *service.ModelProviderService
 	// AuthStore 供鉴权中间件校验 token_version、状态与角色；为 nil 时只验签。
 	AuthStore middleware.UserStateStore
 	// AuthLimiter 按 IP 限制登录/注册；为 nil 时跳过。
@@ -95,6 +95,7 @@ func registerAuthRoutes(v1 *gin.RouterGroup, d Deps) {
 	authed := v1.Group("", middleware.Auth(d.Config.Auth.Secret, d.Config.Auth.Issuer, d.AuthStore))
 	authed.GET("/auth/profile", authHandler.Profile)
 	registerAccountRoutes(authed, d)
+	registerModelProviderRoutes(authed, d)
 	registerAdminRoutes(authed, d)
 }
 
@@ -109,28 +110,42 @@ func registerAccountRoutes(authed *gin.RouterGroup, d Deps) {
 	authed.POST("/auth/logout-all", accountHandler.LogoutAll)
 }
 
+// registerModelProviderRoutes 注册用户模型选择与管理端供应商/模型接口。
+//
+// 用户侧只暴露「可选模型」与自己的偏好；供应商与模型开关都挂在 admin 分组下。
+func registerModelProviderRoutes(authed *gin.RouterGroup, d Deps) {
+	if d.ModelProviders == nil {
+		return
+	}
+	providerHandler := handler.NewModelProviderHandler(d.ModelProviders)
+	authed.GET("/models", providerHandler.AvailableModels)
+	authed.GET("/auth/model-preference", providerHandler.GetPreference)
+	authed.PUT("/auth/model-preference", providerHandler.SavePreference)
+	authed.DELETE("/auth/model-preference", providerHandler.ClearPreference)
+
+	admin := authed.Group("/admin", middleware.RequireRole(model.RoleAdmin, model.RoleSuperAdmin))
+	admin.GET("/model-providers", providerHandler.List)
+	admin.POST("/model-providers", providerHandler.Create)
+	admin.GET("/model-providers/:id", providerHandler.Get)
+	admin.PATCH("/model-providers/:id", providerHandler.Update)
+	admin.DELETE("/model-providers/:id", providerHandler.Delete)
+	admin.POST("/model-providers/:id/sync", providerHandler.Sync)
+	admin.GET("/model-providers/:id/models", providerHandler.Models)
+	admin.PATCH("/model-providers/:id/models/:modelID", providerHandler.UpdateModel)
+	admin.POST("/model-providers/:id/test", providerHandler.Test)
+}
+
 // registerAdminRoutes 注册管理端接口；具体权限由 service 再按目标角色判断。
 func registerAdminRoutes(authed *gin.RouterGroup, d Deps) {
-	if d.UserAdmin == nil && d.LLM == nil {
+	if d.UserAdmin == nil {
 		return
 	}
 	admin := authed.Group("/admin", middleware.RequireRole(model.RoleAdmin, model.RoleSuperAdmin))
-	if d.UserAdmin != nil {
-		userAdminHandler := handler.NewUserAdminHandler(d.UserAdmin)
-		admin.GET("/users", userAdminHandler.List)
-		admin.PATCH("/users/:id/role", userAdminHandler.UpdateRole)
-		admin.PATCH("/users/:id/status", userAdminHandler.UpdateStatus)
-		admin.POST("/users/:id/reset-password", userAdminHandler.ResetPassword)
-	}
-	if d.LLM != nil {
-		llmHandler := handler.NewLLMHandler(d.LLM)
-		admin.GET("/llm/providers", llmHandler.List)
-		admin.POST("/llm/providers", llmHandler.Create)
-		admin.PATCH("/llm/providers/:id", llmHandler.Update)
-		admin.DELETE("/llm/providers/:id", llmHandler.Delete)
-		admin.GET("/llm/providers/:id/models", llmHandler.Models)
-		admin.POST("/llm/providers/:id/test", llmHandler.Test)
-	}
+	userAdminHandler := handler.NewUserAdminHandler(d.UserAdmin)
+	admin.GET("/users", userAdminHandler.List)
+	admin.PATCH("/users/:id/role", userAdminHandler.UpdateRole)
+	admin.PATCH("/users/:id/status", userAdminHandler.UpdateStatus)
+	admin.POST("/users/:id/reset-password", userAdminHandler.ResetPassword)
 }
 
 // ginMode 把配置里的模式转成 gin 常量。

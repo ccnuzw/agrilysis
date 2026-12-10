@@ -13,23 +13,54 @@
 
 ## 本地开发
 
+日常只需要一条命令：
+
 ```bash
+bash scripts/dev.sh
+```
+
+它会：
+
+1. 用 Docker 起 **PostgreSQL :15432 / Redis :16380**（只起依赖，不起应用容器）；
+2. 在宿主机跑后端 **:8080**，启动时自动执行未跑过的迁移；
+3. 在宿主机跑前端 **:5173**，`/api` 代理到 `:8080`，前端 HMR 自动生效。
+
+打开 **http://127.0.0.1:5173**。Ctrl-C 只停前后端，数据库容器保留。
+
+```bash
+bash scripts/dev.sh status   # 查看端口、健康检查与 Docker 依赖
+bash scripts/dev.sh stop     # 停本脚本启动的前后端（复用的后端不动）
+bash scripts/dev.sh docker   # 一次性重建并更新本地 Docker 全栈
+```
+
+- 日志：`backend/tmp/dev-backend.log`、`web/tmp/dev-web.log`。
+- 前端 HMR 自动生效；Go / 迁移 / 配置改动由内置轮询检测，自动重新编译并重启后端（默认 1s 轮询）。
+- 想关闭后端自动重载用 `DEV_WATCH=0`；调轮询间隔用 `DEV_WATCH_INTERVAL=2`。
+- 端口被其他项目占用时用 `DEV_BACKEND_PORT=8081 DEV_WEB_PORT=5174 bash scripts/dev.sh`。
+  变量统一加 `DEV_` 前缀，避免被其他项目的 `WEB_PORT` / `PORT` 影响。
+- 如果 `:8080` 已经有本项目的健康后端，脚本会直接复用；旧后端（没有 `/admin/model-providers`）会被拒绝并提示换端口。
+- 首次运行生成的鉴权密钥在 `backend/tmp/dev-auth-secret`（已忽略），重启后端不会让所有令牌失效。
+
+`docker` 子命令用于“开发完一次性更新本地 Docker”：重建 `web` / `backend` 镜像并重启
+`docker-compose.yml` 全栈，数据库迁移由后端启动时自动执行。页面地址取 `.env` 的 `WEB_PORT`。
+注意它用的是 `docker-compose.yml` 自带的数据库，不是开发库 `:15432`；两者数据不会自动同步。
+
+### 手动启动（脚本不适用时）
+
+```bash
+# 依赖
+docker compose -f docker-compose.dev.yml up -d   # PostgreSQL:15432 / Redis:16380
+# 或 cd backend && make db-up
+
 # 后端：127.0.0.1:8080
 cd backend
-cp configs/config.example.yaml configs/config.local.yaml   # 按需改端口 / 数据库
+cp configs/config.example.yaml configs/config.local.yaml   # 填 database.dsn 与 redis.addr
 make run
 
 # 前端：127.0.0.1:5173，/api 代理到 :8080
 cd web
 bun install
 bun run dev
-```
-
-数据库与缓存：
-
-```bash
-docker compose -f docker-compose.dev.yml up -d   # PostgreSQL:15432 / Redis:16380
-# 或 cd backend && make db-up（Docker CLI 不在 PATH 时会自动兜底）
 ```
 
 配置规则：`backend/configs/config.local.yaml` 优先于 `config.example.yaml`（前者已 gitignore）；

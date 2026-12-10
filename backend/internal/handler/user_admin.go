@@ -135,12 +135,12 @@ func queryInt(c *gin.Context, key string, fallback int) int {
 	return value
 }
 
-// parsePathID 解析路径里的用户 ID。
+// parsePathID 解析路径里的 ID。
 func parsePathID(c *gin.Context) (uint64, error) {
 	raw := c.Param("id")
 	id, err := strconv.ParseUint(raw, 10, 64)
 	if err != nil || id == 0 {
-		return 0, errcode.ErrBadRequest.WithMsg("用户 ID 不合法")
+		return 0, errcode.ErrBadRequest.WithMsg("ID 不合法")
 	}
 	return id, nil
 }

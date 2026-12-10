@@ -1,3 +1,12 @@
+import {
+  BanIcon,
+  CheckIcon,
+  CircleCheckIcon,
+  GaugeIcon,
+  KeyRoundIcon,
+  MoreHorizontalIcon,
+  ShieldIcon,
+} from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -23,6 +32,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -103,6 +122,7 @@ export function AdminUsersPage() {
   const [busyID, setBusyID] = useState<number | null>(null);
   const [resetTarget, setResetTarget] = useState<AdminUser | null>(null);
   const [resetPassword, setResetPassword] = useState("");
+  const [detailTarget, setDetailTarget] = useState<AdminUser | null>(null);
 
   const load = useCallback(() => {
     setState("loading");
@@ -236,7 +256,7 @@ export function AdminUsersPage() {
                 <span>账号</span>
                 <span>角色</span>
                 <span>状态</span>
-                <span>操作</span>
+                <span className="sm:text-right">操作</span>
               </div>
               {users.map((user) => {
                 const isSelf = user.id === currentUser?.id;
@@ -256,33 +276,30 @@ export function AdminUsersPage() {
                     </div>
                     <div className="flex items-center justify-between gap-2 sm:justify-start">
                       <span className="text-[0.72rem] text-muted-foreground sm:hidden">角色</span>
-                      {isSuper && !isSelf ? (
-                        <select
-                          aria-label={`修改 ${user.username} 的角色`}
-                          className="h-7 rounded-lg border border-input bg-transparent px-2 text-[0.75rem] outline-none focus-visible:border-ring"
-                          value={user.role}
-                          disabled={busyID === user.id}
-                          onChange={(event) => {
-                            const role = event.target.value;
-                            runAction(user.id, () => updateUserRole(user.id, role), "角色已更新");
-                          }}
-                        >
-                          <option value={ROLE_SUPER_ADMIN}>超级管理员</option>
-                          <option value={ROLE_ADMIN}>管理员</option>
-                          <option value={ROLE_USER}>用户</option>
-                        </select>
-                      ) : (
-                        <RoleBadge role={user.role} />
-                      )}
+                      <RoleBadge role={user.role} />
                     </div>
                     <div className="flex items-center justify-between gap-2 sm:justify-start">
                       <span className="text-[0.72rem] text-muted-foreground sm:hidden">状态</span>
                       <StatusBadge status={user.status} />
                     </div>
-                    <div className="flex flex-wrap items-center gap-1.5">
+                    <div className="flex items-center justify-end gap-0.5">
                       <Button
-                        size="xs"
-                        variant="outline"
+                        size="icon-xs"
+                        variant="ghost"
+                        aria-label={`查看 ${user.username} 的详情`}
+                        title="查看详情"
+                        onClick={() => setDetailTarget(user)}
+                      >
+                        <GaugeIcon />
+                      </Button>
+                      <Button
+                        size="icon-xs"
+                        variant="ghost"
+                        aria-label={
+                          user.status === 1 ? `停用 ${user.username}` : `启用 ${user.username}`
+                        }
+                        title={user.status === 1 ? "停用" : "启用"}
+                        className={user.status === 1 ? "text-destructive" : "text-status-success"}
                         disabled={!canManage || busyID === user.id}
                         onClick={() =>
                           runAction(
@@ -292,19 +309,69 @@ export function AdminUsersPage() {
                           )
                         }
                       >
-                        {user.status === 1 ? "停用" : "启用"}
+                        {user.status === 1 ? <BanIcon /> : <CircleCheckIcon />}
                       </Button>
-                      <Button
-                        size="xs"
-                        variant="ghost"
-                        disabled={!canManage || busyID === user.id}
-                        onClick={() => {
-                          setResetTarget(user);
-                          setResetPassword("");
-                        }}
-                      >
-                        重置密码
-                      </Button>
+                      {canManage && (
+                        <DropdownMenu>
+                          <DropdownMenuTrigger
+                            render={
+                              <Button
+                                size="icon-xs"
+                                variant="ghost"
+                                aria-label={`更多操作：${user.username}`}
+                                title="更多操作"
+                              />
+                            }
+                          >
+                            <MoreHorizontalIcon />
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-44">
+                            {isSuper && (
+                              <>
+                                <DropdownMenuSub>
+                                  <DropdownMenuSubTrigger>
+                                    <ShieldIcon />
+                                    修改角色
+                                  </DropdownMenuSubTrigger>
+                                  <DropdownMenuSubContent className="w-40">
+                                    {[ROLE_SUPER_ADMIN, ROLE_ADMIN, ROLE_USER].map((role) => (
+                                      <DropdownMenuItem
+                                        key={role}
+                                        disabled={user.role === role || busyID === user.id}
+                                        onClick={() =>
+                                          runAction(
+                                            user.id,
+                                            () => updateUserRole(user.id, role),
+                                            "角色已更新",
+                                          )
+                                        }
+                                      >
+                                        {user.role === role ? (
+                                          <CheckIcon />
+                                        ) : (
+                                          <span aria-hidden className="size-4" />
+                                        )}
+                                        {roleLabel(role)}
+                                      </DropdownMenuItem>
+                                    ))}
+                                  </DropdownMenuSubContent>
+                                </DropdownMenuSub>
+                                <DropdownMenuSeparator />
+                              </>
+                            )}
+                            <DropdownMenuItem
+                              disabled={busyID === user.id}
+                              onClick={() => {
+                                setResetTarget(user);
+                                setResetPassword("");
+                              }}
+                            >
+                              <KeyRoundIcon />
+                              重置密码…
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      )}
                     </div>
                   </div>
                 );
@@ -339,6 +406,59 @@ export function AdminUsersPage() {
           )}
         </CardContent>
       </Card>
+
+      <Dialog
+        open={detailTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setDetailTarget(null);
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>用户详情</DialogTitle>
+            <DialogDescription>{detailTarget?.username}</DialogDescription>
+          </DialogHeader>
+          {detailTarget && (
+            <dl className="grid grid-cols-1 gap-2 text-[0.8rem]">
+              <div className="flex items-center justify-between gap-3 rounded-lg bg-muted/60 px-3 py-2">
+                <dt className="text-muted-foreground">用户 ID</dt>
+                <dd className="font-mono tabular-nums">{detailTarget.id}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-3 rounded-lg bg-muted/60 px-3 py-2">
+                <dt className="text-muted-foreground">昵称</dt>
+                <dd>{detailTarget.nickname || "无昵称"}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-3 rounded-lg bg-muted/60 px-3 py-2">
+                <dt className="text-muted-foreground">角色</dt>
+                <dd>{roleLabel(detailTarget.role)}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-3 rounded-lg bg-muted/60 px-3 py-2">
+                <dt className="text-muted-foreground">状态</dt>
+                <dd>
+                  <StatusBadge status={detailTarget.status} />
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3 rounded-lg bg-muted/60 px-3 py-2">
+                <dt className="text-muted-foreground">最后登录</dt>
+                <dd className="font-mono text-[0.75rem]">
+                  {formatTime(detailTarget.last_login_at)}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3 rounded-lg bg-muted/60 px-3 py-2">
+                <dt className="text-muted-foreground">创建时间</dt>
+                <dd className="font-mono text-[0.75rem]">{formatTime(detailTarget.created_at)}</dd>
+              </div>
+            </dl>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDetailTarget(null)}>
+              关闭
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog
         open={resetTarget !== null}
