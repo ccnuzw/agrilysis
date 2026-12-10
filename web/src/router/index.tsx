@@ -15,8 +15,14 @@ const DesignSystemPage = lazy(() =>
 const StatusPage = lazy(() => import("@/pages/status").then((m) => ({ default: m.StatusPage })));
 const LoginPage = lazy(() => import("@/pages/login").then((m) => ({ default: m.LoginPage })));
 const ProfilePage = lazy(() => import("@/pages/profile").then((m) => ({ default: m.ProfilePage })));
+const SetPasswordPage = lazy(() =>
+  import("@/pages/set-password").then((m) => ({ default: m.SetPasswordPage })),
+);
 const AdminUsersPage = lazy(() =>
   import("@/pages/admin/users").then((m) => ({ default: m.AdminUsersPage })),
+);
+const AdminUserDetailPage = lazy(() =>
+  import("@/pages/admin/user-detail").then((m) => ({ default: m.AdminUserDetailPage })),
 );
 const ModelProvidersPage = lazy(() =>
   import("@/pages/admin/models").then((m) => ({ default: m.ModelProvidersPage })),
@@ -55,10 +61,26 @@ export const router = createBrowserRouter([
         ),
       },
       {
+        path: "set-password",
+        element: (
+          <RequireAuth>
+            <SetPasswordPage />
+          </RequireAuth>
+        ),
+      },
+      {
         path: "admin/users",
         element: (
           <RequireRole roles={["admin", "super_admin"]}>
             <AdminUsersPage />
+          </RequireRole>
+        ),
+      },
+      {
+        path: "admin/users/:id",
+        element: (
+          <RequireRole roles={["admin", "super_admin"]}>
+            <AdminUserDetailPage />
           </RequireRole>
         ),
       },
