@@ -19,6 +19,9 @@ Go + Gin 后端。技术栈与分层已完整搭好，业务模块待定。
 
 ## 快速开始
 
+日常开发在仓库根跑 `bash scripts/dev.sh`，它会同时起前端、后端和 Docker 依赖；
+只调后端时用下面的分步命令：
+
 ```bash
 make db-up                                                  # 起 PostgreSQL(:15432) 与 Redis(:16380)
 cp configs/config.example.yaml configs/config.local.yaml    # 填 database.dsn 与 redis.addr
@@ -104,12 +107,19 @@ curl -s http://127.0.0.1:8080/api/v1/auth/profile \
 | PATCH | `/api/v1/admin/users/:id/role` | 超管 | 修改角色 |
 | PATCH | `/api/v1/admin/users/:id/status` | 管理员 | 停用/启用用户 |
 | POST | `/api/v1/admin/users/:id/reset-password` | 管理员 | 重置密码并吊销该用户旧令牌 |
-| GET  | `/api/v1/admin/llm/providers` | 管理员 | LLM 供应商配置列表 |
-| POST | `/api/v1/admin/llm/providers` | 管理员 | 新增供应商配置 |
-| PATCH | `/api/v1/admin/llm/providers/:id` | 管理员 | 修改供应商配置 |
-| DELETE | `/api/v1/admin/llm/providers/:id` | 管理员 | 删除供应商配置 |
-| GET  | `/api/v1/admin/llm/providers/:id/models` | 管理员 | 实时拉取模型列表 |
-| POST | `/api/v1/admin/llm/providers/:id/test` | 管理员 | 测试连通性、模型可用性与工具调用 |
+| GET  | `/api/v1/admin/model-providers` | 管理员 | 模型供应商配置列表 |
+| POST | `/api/v1/admin/model-providers` | 管理员 | 新增供应商配置 |
+| GET  | `/api/v1/admin/model-providers/:id` | 管理员 | 供应商详情与模型计数 |
+| PATCH | `/api/v1/admin/model-providers/:id` | 管理员 | 修改供应商配置 |
+| DELETE | `/api/v1/admin/model-providers/:id` | 管理员 | 删除供应商配置（级联删除模型） |
+| POST | `/api/v1/admin/model-providers/:id/sync` | 管理员 | 同步模型列表，严格对齐本地目录 |
+| GET  | `/api/v1/admin/model-providers/:id/models` | 管理员 | 分页查询本地模型目录 |
+| PATCH | `/api/v1/admin/model-providers/:id/models/:modelID` | 管理员 | 单个模型开放/停用 |
+| POST | `/api/v1/admin/model-providers/:id/test` | 管理员 | 测试连通性、模型可用性与工具调用 |
+| GET  | `/api/v1/models` | 是 | 当前分类下用户可选的已开放模型 |
+| GET  | `/api/v1/auth/model-preference` | 是 | 当前用户的模型偏好与有效性 |
+| PUT  | `/api/v1/auth/model-preference` | 是 | 保存当前用户的模型偏好 |
+| DELETE | `/api/v1/auth/model-preference` | 是 | 清除当前用户的模型偏好 |
 
 `/health` 与 `/ready` 分开是刻意的：进程活着不代表能干活，依赖挂了要让负载均衡摘流量，
 而不是重启一个没问题的进程。新增接口时同步更新本表（G8）。
@@ -153,18 +163,21 @@ curl -s http://127.0.0.1:8080/api/v1/auth/profile \
 | `20007` | 角色不合法           | 400  |
 | `20008` | 至少保留一个超级管理员 | 409  |
 | `30001` | LLM 尚未配置         | 500  |
-| `30002` | LLM 供应商鉴权失败   | 503  |
-| `30003` | LLM 供应商限流       | 503  |
-| `30004` | LLM 供应商超时       | 503  |
+| `30002` | 模型供应商鉴权失败   | 503  |
+| `30003` | 模型供应商限流       | 503  |
+| `30004` | 模型供应商超时       | 503  |
 | `30005` | LLM 响应无法解析     | 502  |
 | `30006` | LLM 额度已用完       | 429  |
-| `30007` | LLM 供应商暂不可用   | 503  |
+| `30007` | 模型供应商暂不可用   | 503  |
+| `30008` | 模型不可用或已停用   | 409  |
+| `30009` | 没有可用的模型       | 409  |
+| `30010` | 尚未选择模型         | 409  |
 
 业务码从 `3xxxx` 起（A9）。已发布的数值不改。
 
 用户角色：`super_admin` / `admin` / `user`。**第一个注册的用户自动成为超级管理员**；
 管理员只能管理普通用户，超级管理员可管理所有用户，但系统始终保留至少一个正常状态的超级管理员。
-LLM 供应商的 API Key 用 `auth.secret` 派生出的 AES-256 密钥加密后落库，接口只返回 `has_api_key`。
+模型供应商的 API Key 用 `auth.secret` 派生出的 AES-256 密钥加密后落库，接口只返回 `has_api_key`。
 
 ## 目录
 

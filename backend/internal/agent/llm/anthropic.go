@@ -7,11 +7,14 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 )
 
-// anthropicVersion 是 Anthropic Messages API 的固定版本头。
-const anthropicVersion = "2023-06-01"
+// anthropicVersion 是 Anthropic Messages API 的版本头默认值。
+//
+// 版本头决定返回字段的形状：旧版本不会返回 capabilities / lifecycle 等元数据。
+const anthropicVersion = "2026-10-21"
 
 // anthropicProvider 实现 Anthropic Messages 协议。
 type anthropicProvider struct {
@@ -113,28 +116,29 @@ func applyAnthropicDelta(event anthropicStreamEvent, result *Response, toolByInd
 	return nil
 }
 
-// ListModels 拉取模型列表。
+// ListModels 拉取模型列表；按 has_more / last_id 翻页，最多十页。
 func (p *anthropicProvider) ListModels(ctx context.Context) ([]ModelInfo, error) {
-	var raw struct {
-		Data []struct {
-			ID          string `json:"id"`
-			DisplayName string `json:"display_name"`
-		} `json:"data"`
-	}
-	err := doJSON(ctx, p.client, http.MethodGet, p.url("models"), p.headers(), nil, &raw, p.cfg)
-	if err != nil {
-		return nil, err
-	}
-	models := make([]ModelInfo, 0, len(raw.Data))
-	for _, item := range raw.Data {
-		if item.ID == "" {
-			continue
+	models := make([]ModelInfo, 0, 32)
+	after := ""
+	for page := 0; page < 10; page++ {
+		endpoint := p.url("models") + "?limit=1000"
+		if after != "" {
+			endpoint += "&after_id=" + url.QueryEscape(after)
 		}
-		name := item.DisplayName
-		if name == "" {
-			name = item.ID
+		var raw anthropicModelsPage
+		if err := doJSON(ctx, p.client, http.MethodGet, endpoint, p.headers(), nil, &raw, p.cfg); err != nil {
+			return nil, err
 		}
-		models = append(models, ModelInfo{ID: item.ID, Name: name})
+		for _, item := range raw.Data {
+			if item.ID == "" {
+				continue
+			}
+			models = append(models, item.toModelInfo())
+		}
+		if !raw.HasMore || raw.LastID == "" {
+			break
+		}
+		after = raw.LastID
 	}
 	return models, nil
 }
@@ -256,6 +260,104 @@ func toAnthropicTools(tools []Tool) []map[string]any {
 	return out
 }
 
+// anthropicModelsPage 是 `GET /v1/models` 的单页响应。
+type anthropicModelsPage struct {
+	Data    []anthropicModelInfo `json:"data"`
+	HasMore bool                 `json:"has_more"`
+	LastID  string               `json:"last_id"`
+}
+
+// anthropicModelInfo 是 Anthropic 返回的模型元数据。
+//
+// 字段来自官方 List Models：capabilities 是嵌套对象，不能用 map[string]bool 解析。
+type anthropicModelInfo struct {
+	ID             string `json:"id"`
+	DisplayName    string `json:"display_name"`
+	CreatedAt      string `json:"created_at"`
+	Lifecycle      string `json:"lifecycle"`
+	DeprecatedAt   string `json:"deprecated_at"`
+	RetiresAt      string `json:"retires_at"`
+	MaxInputTokens *int   `json:"max_input_tokens"`
+	MaxTokens      *int   `json:"max_tokens"`
+	Line           string `json:"line"`
+	Capabilities   struct {
+		ImageInput        anthropicCapability `json:"image_input"`
+		PDFInput          anthropicCapability `json:"pdf_input"`
+		Citations         anthropicCapability `json:"citations"`
+		StructuredOutputs anthropicCapability `json:"structured_outputs"`
+		Batch             anthropicCapability `json:"batch"`
+		Thinking          struct {
+			Supported bool `json:"supported"`
+			Types     struct {
+				Enabled  anthropicCapability `json:"enabled"`
+				Adaptive anthropicCapability `json:"adaptive"`
+			} `json:"types"`
+		} `json:"thinking"`
+		ServerTools struct {
+			Supported     bool                `json:"supported"`
+			WebSearch     anthropicCapability `json:"web_search"`
+			CodeExecution anthropicCapability `json:"code_execution"`
+		} `json:"server_tools"`
+		Effort struct {
+			Supported bool `json:"supported"`
+		} `json:"effort"`
+		ContextManagement anthropicCapability `json:"context_management"`
+	} `json:"capabilities"`
+}
+
+// anthropicCapability 是单个能力声明。
+type anthropicCapability struct {
+	Supported bool `json:"supported"`
+}
+
+// toModelInfo 把 Anthropic 模型映射成统一结构。
+func (m anthropicModelInfo) toModelInfo() ModelInfo {
+	info := ModelInfo{
+		ID:              m.ID,
+		Name:            m.DisplayName,
+		Line:            m.Line,
+		Status:          m.Lifecycle,
+		ReleasedAt:      m.CreatedAt,
+		Capabilities:    m.capabilityStates(),
+		MaxInputTokens:  intValue(m.MaxInputTokens),
+		MaxOutputTokens: intValue(m.MaxTokens),
+	}
+	if info.Name == "" {
+		info.Name = m.ID
+	}
+	return info
+}
+
+// capabilityStates 把嵌套能力声明摊平成三态表。
+func (m anthropicModelInfo) capabilityStates() map[string]*bool {
+	states := map[string]*bool{
+		"vision":             new(m.Capabilities.ImageInput.Supported),
+		"file_input":         new(m.Capabilities.PDFInput.Supported),
+		"json_mode":          new(m.Capabilities.StructuredOutputs.Supported),
+		"citations":          new(m.Capabilities.Citations.Supported),
+		"batch":              new(m.Capabilities.Batch.Supported),
+		"context_management": new(m.Capabilities.ContextManagement.Supported),
+	}
+	if m.Capabilities.Thinking.Supported {
+		states["reasoning"] = new(true)
+	} else {
+		states["reasoning"] = new(false)
+	}
+	if m.Capabilities.ServerTools.Supported {
+		states["web_search"] = new(m.Capabilities.ServerTools.WebSearch.Supported)
+		states["code_execution"] = new(m.Capabilities.ServerTools.CodeExecution.Supported)
+	}
+	return states
+}
+
+// intValue 把可选整数转成零值安全的形式。
+func intValue(value *int) int {
+	if value == nil {
+		return 0
+	}
+	return *value
+}
+
 // anthropicResponse 是 Anthropic 非流式响应。
 type anthropicResponse struct {
 	Content []struct {
@@ -267,8 +369,10 @@ type anthropicResponse struct {
 	} `json:"content"`
 	StopReason string `json:"stop_reason"`
 	Usage      struct {
-		InputTokens  int `json:"input_tokens"`
-		OutputTokens int `json:"output_tokens"`
+		InputTokens              int `json:"input_tokens"`
+		OutputTokens             int `json:"output_tokens"`
+		CacheCreationInputTokens int `json:"cache_creation_input_tokens"`
+		CacheReadInputTokens     int `json:"cache_read_input_tokens"`
 	} `json:"usage"`
 }
 

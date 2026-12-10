@@ -1,0 +1,560 @@
+// Package service_test 覆盖 模型供应商、模型目录、同步、测试与用户偏好。
+package service_test
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/ccnuzw/agrilysis/internal/agent/llm"
+	"github.com/ccnuzw/agrilysis/internal/model"
+	"github.com/ccnuzw/agrilysis/internal/pkg/secret"
+	"github.com/ccnuzw/agrilysis/internal/service"
+)
+
+// fakeProviderRepo 用内存表实现供应商仓储。
+type fakeProviderRepo struct {
+	items  map[uint64]*model.Provider
+	nextID uint64
+}
+
+func newFakeProviderRepo() *fakeProviderRepo {
+	return &fakeProviderRepo{items: map[uint64]*model.Provider{}}
+}
+
+func (f *fakeProviderRepo) Create(_ context.Context, p *model.Provider) error {
+	for _, item := range f.items {
+		if item.Name == p.Name {
+			return model.ErrConflict
+		}
+	}
+	f.nextID++
+	p.ID = f.nextID
+	f.items[p.ID] = p
+	return nil
+}
+
+func (f *fakeProviderRepo) List(context.Context) ([]model.Provider, error) {
+	items := make([]model.Provider, 0, len(f.items))
+	for _, item := range f.items {
+		items = append(items, *item)
+	}
+	return items, nil
+}
+
+func (f *fakeProviderRepo) GetByID(_ context.Context, id uint64) (*model.Provider, error) {
+	item, ok := f.items[id]
+	if !ok {
+		return nil, model.ErrNotFound
+	}
+	return item, nil
+}
+
+func (f *fakeProviderRepo) Update(_ context.Context, id uint64, fields map[string]any) error {
+	item, ok := f.items[id]
+	if !ok {
+		return model.ErrNotFound
+	}
+	if name, ok := fields["name"].(string); ok {
+		item.Name = name
+	}
+	if protocol, ok := fields["protocol"].(string); ok {
+		item.Protocol = protocol
+	}
+	if url, ok := fields["base_url"].(string); ok {
+		item.BaseURL = url
+	}
+	if enabled, ok := fields["enabled"].(bool); ok {
+		item.Enabled = enabled
+	}
+	if key, ok := fields["api_key_encrypted"].(string); ok {
+		item.APIKeyEncrypted = key
+	}
+	return nil
+}
+
+func (f *fakeProviderRepo) Delete(_ context.Context, id uint64) error {
+	delete(f.items, id)
+	return nil
+}
+
+// fakeModelRepo 用内存表实现模型仓储。
+type fakeModelRepo struct {
+	items  map[uint64]*model.ProviderModel
+	nextID uint64
+}
+
+func newFakeModelRepo() *fakeModelRepo {
+	return &fakeModelRepo{items: map[uint64]*model.ProviderModel{}}
+}
+
+func (f *fakeModelRepo) Sync(_ context.Context, providerID uint64, models []model.ProviderModel, syncedAt time.Time) (model.SyncModelsResult, error) {
+	result := model.SyncModelsResult{SyncedAt: syncedAt}
+	existing := map[string]*model.ProviderModel{}
+	for _, item := range f.items {
+		if item.ProviderID == providerID {
+			existing[item.ModelID] = item
+		}
+	}
+	remote := map[string]struct{}{}
+	for i := range models {
+		item := models[i]
+		item.ProviderID = providerID
+		item.SyncedAt = syncedAt
+		if item.Metadata == nil {
+			item.Metadata = map[string]any{}
+		}
+		remote[item.ModelID] = struct{}{}
+		if current, ok := existing[item.ModelID]; ok {
+			item.ID = current.ID
+			item.CreatedAt = current.CreatedAt
+			item.Enabled = current.Enabled
+			*current = item
+			result.Updated++
+			continue
+		}
+		f.nextID++
+		item.ID = f.nextID
+		item.Enabled = false
+		f.items[item.ID] = &item
+		result.Added++
+	}
+	for id, item := range f.items {
+		if item.ProviderID != providerID {
+			continue
+		}
+		if _, ok := remote[item.ModelID]; !ok {
+			delete(f.items, id)
+			result.Deleted++
+		}
+	}
+	return result, nil
+}
+
+func (f *fakeModelRepo) List(_ context.Context, providerID uint64, filter model.ProviderModelListFilter) ([]model.ProviderModel, int64, error) {
+	items := make([]model.ProviderModel, 0, len(f.items))
+	for _, item := range f.items {
+		if item.ProviderID != providerID {
+			continue
+		}
+		if filter.ModelType != "" && item.ModelType != filter.ModelType {
+			continue
+		}
+		if filter.Enabled == "true" && !item.Enabled {
+			continue
+		}
+		if filter.Enabled == "false" && item.Enabled {
+			continue
+		}
+		if filter.Query != "" && !strings.Contains(strings.ToLower(item.ModelID), strings.ToLower(filter.Query)) &&
+			!strings.Contains(strings.ToLower(item.DisplayName), strings.ToLower(filter.Query)) {
+			continue
+		}
+		items = append(items, *item)
+	}
+	total := int64(len(items))
+	start := (filter.Page - 1) * filter.Size
+	if start >= len(items) {
+		return nil, total, nil
+	}
+	end := start + filter.Size
+	if end > len(items) {
+		end = len(items)
+	}
+	return items[start:end], total, nil
+}
+
+func (f *fakeModelRepo) GetByID(_ context.Context, providerID, id uint64) (*model.ProviderModel, error) {
+	item, ok := f.items[id]
+	if !ok || item.ProviderID != providerID {
+		return nil, model.ErrNotFound
+	}
+	return item, nil
+}
+
+func (f *fakeModelRepo) GetByProviderAndModelID(_ context.Context, providerID uint64, modelID string) (*model.ProviderModel, error) {
+	for _, item := range f.items {
+		if item.ProviderID == providerID && item.ModelID == modelID {
+			return item, nil
+		}
+	}
+	return nil, model.ErrNotFound
+}
+
+func (f *fakeModelRepo) SetEnabled(_ context.Context, providerID, id uint64, enabled bool) error {
+	item, ok := f.items[id]
+	if !ok || item.ProviderID != providerID {
+		return model.ErrNotFound
+	}
+	item.Enabled = enabled
+	return nil
+}
+
+func (f *fakeModelRepo) CountByProvider(_ context.Context, providerID uint64) (int64, int64, error) {
+	var total, enabled int64
+	for _, item := range f.items {
+		if item.ProviderID != providerID {
+			continue
+		}
+		total++
+		if item.Enabled {
+			enabled++
+		}
+	}
+	return total, enabled, nil
+}
+
+func (f *fakeModelRepo) ListOptions(_ context.Context, category string) ([]model.ProviderModelOption, error) {
+	types := map[string]bool{}
+	for _, item := range model.CategoryTypes(category) {
+		types[item] = true
+	}
+	items := make([]model.ProviderModelOption, 0, len(f.items))
+	for _, item := range f.items {
+		if !item.Enabled || !types[item.ModelType] {
+			continue
+		}
+		items = append(items, model.ProviderModelOption{
+			ProviderID: item.ProviderID, ProviderName: "stub", ModelID: item.ModelID,
+			DisplayName: item.DisplayName, ModelType: item.ModelType,
+			SupportsVision: item.SupportsVision, SupportsTools: item.SupportsTools,
+			SupportsReasoning: item.SupportsReasoning, SupportsStreaming: item.SupportsStreaming,
+			SupportsJSONMode: item.SupportsJSONMode, ContextWindow: item.ContextWindow,
+		})
+	}
+	return items, nil
+}
+
+// fakePrefRepo 用内存表实现偏好仓储。
+type fakePrefRepo struct {
+	items map[string]*model.UserModelPreference
+}
+
+func newFakePrefRepo() *fakePrefRepo {
+	return &fakePrefRepo{items: map[string]*model.UserModelPreference{}}
+}
+
+func prefKey(userID uint64, category string) string {
+	return strconv.FormatUint(userID, 10) + ":" + category
+}
+
+func (f *fakePrefRepo) Get(_ context.Context, userID uint64, category string) (*model.UserModelPreference, error) {
+	item, ok := f.items[prefKey(userID, category)]
+	if !ok {
+		return nil, model.ErrNotFound
+	}
+	return item, nil
+}
+
+func (f *fakePrefRepo) Upsert(_ context.Context, pref *model.UserModelPreference) error {
+	f.items[prefKey(pref.UserID, pref.Category)] = pref
+	return nil
+}
+
+func (f *fakePrefRepo) Delete(_ context.Context, userID uint64, category string) error {
+	delete(f.items, prefKey(userID, category))
+	return nil
+}
+
+// newModelProviderService 用固定密钥与内嵌目录构造服务。
+func newModelProviderService(providers *fakeProviderRepo, models *fakeModelRepo, prefs *fakePrefRepo) *service.ModelProviderService {
+	catalog, err := llm.LoadFactsCatalog("")
+	if err != nil {
+		panic(err)
+	}
+	return service.NewModelProviderService(providers, models, prefs, secret.DeriveKey(testSecret), catalog)
+}
+
+// openAIStub 返回一个支持 /models 与 /chat/completions 的假供应商。
+// remoteIDs 可在测试中修改，用来模拟供应商模型列表变化。
+func openAIStub(t *testing.T, remoteIDs *[]string) *httptest.Server {
+	t.Helper()
+	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/models":
+			data := make([]map[string]string, 0, len(*remoteIDs))
+			for _, id := range *remoteIDs {
+				data = append(data, map[string]string{"id": id})
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"data": data})
+		case "/chat/completions":
+			var body map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			if _, hasTools := body["tools"]; hasTools {
+				_, _ = w.Write([]byte(`{"choices":[{"message":{"content":"","tool_calls":[{"id":"call_1","function":{"name":"get_weather","arguments":"{\"city\":\"北京\"}"}}]},"finish_reason":"tool_calls"}],"usage":{"prompt_tokens":3,"completion_tokens":2}}`))
+				return
+			}
+			_, _ = w.Write([]byte(`{"choices":[{"message":{"content":"pong"},"finish_reason":"stop"}],"usage":{"prompt_tokens":3,"completion_tokens":1}}`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+}
+
+func createProvider(t *testing.T, svc *service.ModelProviderService, baseURL string) *model.Provider {
+	t.Helper()
+	item, err := svc.Create(context.Background(), model.CreateModelProviderReq{
+		Name: "stub", Protocol: "openai", BaseURL: baseURL, APIKey: "sk-test", Enabled: true,
+	})
+	if err != nil {
+		t.Fatalf("新增供应商失败: %v", err)
+	}
+	return item
+}
+
+func TestModelProviderCreateEncryptsKey(t *testing.T) {
+	svc := newModelProviderService(newFakeProviderRepo(), newFakeModelRepo(), newFakePrefRepo())
+	item, err := svc.Create(context.Background(), model.CreateModelProviderReq{
+		Name: "openai", Protocol: "openai", BaseURL: "https://api.openai.com/v1", APIKey: "sk-plain", Enabled: true,
+	})
+	if err != nil {
+		t.Fatalf("新增失败: %v", err)
+	}
+	if strings.Contains(item.APIKeyEncrypted, "sk-plain") || item.APIKeyEncrypted == "" {
+		t.Fatalf("密钥没有加密: %q", item.APIKeyEncrypted)
+	}
+	if !item.HasAPIKey {
+		t.Error("应标记密钥已配置")
+	}
+}
+
+func TestModelProviderCreateRejectsDuplicateAndBadProtocol(t *testing.T) {
+	svc := newModelProviderService(newFakeProviderRepo(), newFakeModelRepo(), newFakePrefRepo())
+	req := model.CreateModelProviderReq{Name: "x", Protocol: "openai", BaseURL: "https://api.example.com/v1", APIKey: "sk", Enabled: true}
+	if _, err := svc.Create(context.Background(), req); err != nil {
+		t.Fatalf("首次新增失败: %v", err)
+	}
+	if _, err := svc.Create(context.Background(), req); err == nil {
+		t.Error("重名应失败")
+	}
+	req.Name = "y"
+	req.Protocol = "gemini"
+	if _, err := svc.Create(context.Background(), req); err == nil {
+		t.Error("不支持的协议应失败")
+	}
+}
+
+func TestModelProviderUpdateKeepsKeyWhenEmpty(t *testing.T) {
+	svc := newModelProviderService(newFakeProviderRepo(), newFakeModelRepo(), newFakePrefRepo())
+	created, err := svc.Create(context.Background(), model.CreateModelProviderReq{
+		Name: "p", Protocol: "openai", BaseURL: "https://api.example.com/v1", APIKey: "sk-old", Enabled: true,
+	})
+	if err != nil {
+		t.Fatalf("新增失败: %v", err)
+	}
+	empty := ""
+	updated, err := svc.Update(context.Background(), created.ID, model.UpdateModelProviderReq{APIKey: &empty})
+	if err != nil {
+		t.Fatalf("更新失败: %v", err)
+	}
+	if updated.APIKeyEncrypted != created.APIKeyEncrypted {
+		t.Error("空 Key 不应覆盖原密钥")
+	}
+}
+
+func TestModelProviderSyncModelsAlignsAndKeepsEnabled(t *testing.T) {
+	remoteIDs := []string{"gpt-4o", "other-model"}
+	server := openAIStub(t, &remoteIDs)
+	defer server.Close()
+
+	providers := newFakeProviderRepo()
+	models := newFakeModelRepo()
+	svc := newModelProviderService(providers, models, newFakePrefRepo())
+	provider := createProvider(t, svc, server.URL)
+
+	result, err := svc.SyncModels(context.Background(), provider.ID)
+	if err != nil {
+		t.Fatalf("同步失败: %v", err)
+	}
+	if result.Added != 2 || result.Updated != 0 || result.Deleted != 0 {
+		t.Errorf("首次同步结果不对: %+v", result)
+	}
+	item, err := models.GetByProviderAndModelID(context.Background(), provider.ID, "gpt-4o")
+	if err != nil {
+		t.Fatalf("同步后找不到模型: %v", err)
+	}
+	if item.Enabled {
+		t.Error("新模型应默认停用")
+	}
+	if item.ModelType != model.ModelTypeChat {
+		t.Errorf("test-model 应识别为 chat，实际 %s", item.ModelType)
+	}
+
+	if _, err := svc.SetModelEnabled(context.Background(), provider.ID, item.ID, true); err != nil {
+		t.Fatalf("开放模型失败: %v", err)
+	}
+	remoteIDs = []string{"gpt-4o"}
+	result, err = svc.SyncModels(context.Background(), provider.ID)
+	if err != nil {
+		t.Fatalf("第二次同步失败: %v", err)
+	}
+	if result.Deleted != 1 {
+		t.Errorf("应删除 1 个下架模型，实际 %+v", result)
+	}
+	item, err = models.GetByProviderAndModelID(context.Background(), provider.ID, "gpt-4o")
+	if err != nil {
+		t.Fatalf("同步后找不到模型: %v", err)
+	}
+	if !item.Enabled {
+		t.Error("同步不应重置已有模型的开关")
+	}
+}
+
+func TestModelProviderTestReportsAllSteps(t *testing.T) {
+	remoteIDs := []string{"gpt-4o", "other-model"}
+	server := openAIStub(t, &remoteIDs)
+	defer server.Close()
+
+	providers := newFakeProviderRepo()
+	models := newFakeModelRepo()
+	svc := newModelProviderService(providers, models, newFakePrefRepo())
+	provider := createProvider(t, svc, server.URL)
+	if _, err := svc.SyncModels(context.Background(), provider.ID); err != nil {
+		t.Fatalf("同步失败: %v", err)
+	}
+	item, err := models.GetByProviderAndModelID(context.Background(), provider.ID, "gpt-4o")
+	if err != nil {
+		t.Fatalf("找不到模型: %v", err)
+	}
+	if _, err := svc.SetModelEnabled(context.Background(), provider.ID, item.ID, true); err != nil {
+		t.Fatalf("开放模型失败: %v", err)
+	}
+
+	result, err := svc.Test(context.Background(), provider.ID, "")
+	if err != nil {
+		t.Fatalf("测试失败: %v", err)
+	}
+	if !result.ModelsOK || !result.ChatOK || !result.ToolOK {
+		t.Errorf("三步应全部成功: %+v", result)
+	}
+	if result.Model != "gpt-4o" {
+		t.Errorf("应选择已开放的 test-model，实际 %q", result.Model)
+	}
+}
+
+func TestModelProviderListAndToggleModels(t *testing.T) {
+	remoteIDs := []string{"gpt-4o", "other-model"}
+	server := openAIStub(t, &remoteIDs)
+	defer server.Close()
+
+	providers := newFakeProviderRepo()
+	models := newFakeModelRepo()
+	svc := newModelProviderService(providers, models, newFakePrefRepo())
+	provider := createProvider(t, svc, server.URL)
+	if _, err := svc.SyncModels(context.Background(), provider.ID); err != nil {
+		t.Fatalf("同步失败: %v", err)
+	}
+
+	list, err := svc.ListModels(context.Background(), provider.ID, model.ProviderModelListFilter{Page: 1, Size: 20})
+	if err != nil {
+		t.Fatalf("列表失败: %v", err)
+	}
+	if list.Total != 2 {
+		t.Errorf("应有 2 个模型，实际 %d", list.Total)
+	}
+	item := list.Items[0]
+	if _, err := svc.SetModelEnabled(context.Background(), provider.ID, item.ID, true); err != nil {
+		t.Fatalf("开放失败: %v", err)
+	}
+	filtered, err := svc.ListModels(context.Background(), provider.ID, model.ProviderModelListFilter{Page: 1, Size: 20, Enabled: "true"})
+	if err != nil {
+		t.Fatalf("筛选失败: %v", err)
+	}
+	if filtered.Total != 1 {
+		t.Errorf("筛选后应为 1 个，实际 %d", filtered.Total)
+	}
+}
+
+func TestModelPreferenceLifecycle(t *testing.T) {
+	remoteIDs := []string{"gpt-4o"}
+	server := openAIStub(t, &remoteIDs)
+	defer server.Close()
+
+	providers := newFakeProviderRepo()
+	models := newFakeModelRepo()
+	prefs := newFakePrefRepo()
+	svc := newModelProviderService(providers, models, prefs)
+	provider := createProvider(t, svc, server.URL)
+	if _, err := svc.SyncModels(context.Background(), provider.ID); err != nil {
+		t.Fatalf("同步失败: %v", err)
+	}
+	item, err := models.GetByProviderAndModelID(context.Background(), provider.ID, "gpt-4o")
+	if err != nil {
+		t.Fatalf("找不到模型: %v", err)
+	}
+
+	view, err := svc.SavePreference(context.Background(), 9, model.PreferenceReq{
+		Category: model.ModelCategoryText, ProviderID: provider.ID, ModelID: "gpt-4o",
+	})
+	if err == nil {
+		t.Fatal("未开放模型不应允许保存")
+	}
+	wantCode(t, err, 30008)
+	if view != nil {
+		t.Error("失败时不应返回视图")
+	}
+
+	if _, err := svc.SetModelEnabled(context.Background(), provider.ID, item.ID, true); err != nil {
+		t.Fatalf("开放失败: %v", err)
+	}
+	view, err = svc.SavePreference(context.Background(), 9, model.PreferenceReq{
+		Category: model.ModelCategoryText, ProviderID: provider.ID, ModelID: "gpt-4o",
+	})
+	if err != nil {
+		t.Fatalf("保存偏好失败: %v", err)
+	}
+	if !view.Valid || view.ModelName == "" {
+		t.Errorf("偏好应有效: %+v", view)
+	}
+
+	available, err := svc.ListAvailableModels(context.Background(), model.ModelCategoryText)
+	if err != nil {
+		t.Fatalf("可用模型失败: %v", err)
+	}
+	if len(available) != 1 || available[0].ModelID != "gpt-4o" {
+		t.Errorf("可用模型不对: %+v", available)
+	}
+
+	providerItem := providers.items[provider.ID]
+	providerItem.Enabled = false
+	invalid, err := svc.GetPreference(context.Background(), 9, model.ModelCategoryText)
+	if err != nil {
+		t.Fatalf("读取偏好失败: %v", err)
+	}
+	if invalid.Valid || invalid.Reason == "" {
+		t.Errorf("供应商停用后偏好应失效: %+v", invalid)
+	}
+}
+
+func TestModelProviderResolveWithoutPreference(t *testing.T) {
+	svc := newModelProviderService(newFakeProviderRepo(), newFakeModelRepo(), newFakePrefRepo())
+	_, _, err := svc.ResolveUserModel(context.Background(), 9, model.ModelCategoryText)
+	wantCode(t, err, 30010)
+}
+
+// TestModelProviderTestFallsBackToDisabledChatModel 覆盖刚同步、模型默认停用时仍能测试供应商。
+func TestModelProviderTestFallsBackToDisabledChatModel(t *testing.T) {
+	remoteIDs := []string{"gpt-4o"}
+	server := openAIStub(t, &remoteIDs)
+	defer server.Close()
+
+	providers := newFakeProviderRepo()
+	models := newFakeModelRepo()
+	svc := newModelProviderService(providers, models, newFakePrefRepo())
+	provider := createProvider(t, svc, server.URL)
+	if _, err := svc.SyncModels(context.Background(), provider.ID); err != nil {
+		t.Fatalf("同步失败: %v", err)
+	}
+	result, err := svc.Test(context.Background(), provider.ID, "")
+	if err != nil {
+		t.Fatalf("模型默认停用时也应能测试: %v", err)
+	}
+	if result.Model != "gpt-4o" || !result.ChatOK {
+		t.Errorf("回退测试结果不对: %+v", result)
+	}
+}

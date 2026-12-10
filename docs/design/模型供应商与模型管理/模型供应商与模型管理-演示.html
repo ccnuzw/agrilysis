@@ -1,0 +1,1035 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>模型供应商与模型管理演示</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+    <style>
+      :root {
+        --radius: 0.625rem;
+        --background: 0 0% 100%;
+        --foreground: 240 10% 3.9%;
+        --card: 0 0% 100%;
+        --muted: 240 4.8% 95.9%;
+        --muted-foreground: 240 3.8% 46.1%;
+        --primary: 240 5.9% 10%;
+        --primary-foreground: 0 0% 98%;
+        --accent: 240 4.8% 95.9%;
+        --border: 240 5.9% 90%;
+        --ok: 5 150 105;
+        --bad: 220 38 38;
+        --warn: 180 83 9;
+        --info: 2 132 199;
+        --violet: 124 58 237;
+        color-scheme: light;
+      }
+      .dark {
+        --background: 240 10% 3.9%;
+        --foreground: 0 0% 98%;
+        --card: 240 10% 5.5%;
+        --muted: 240 3.7% 15.9%;
+        --muted-foreground: 240 5% 64.9%;
+        --primary: 0 0% 98%;
+        --primary-foreground: 240 5.9% 10%;
+        --accent: 240 3.7% 15.9%;
+        --border: 240 3.7% 17%;
+        --ok: 52 211 153;
+        --bad: 248 113 113;
+        --warn: 251 191 36;
+        --info: 56 189 248;
+        --violet: 167 139 250;
+        color-scheme: dark;
+      }
+      * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; }
+      body {
+        margin: 0;
+        font-family: Geist, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+        background: hsl(var(--background));
+        color: hsl(var(--foreground));
+        -webkit-font-smoothing: antialiased;
+        line-height: 1.55;
+      }
+      code, .mono { font-family: "Geist Mono", "SF Mono", Consolas, monospace; }
+      code { font-size: 0.92em; background: hsl(var(--muted)); padding: 1px 5px; border-radius: 5px; }
+      [data-lucide] { width: 1em; height: 1em; flex: none; }
+      h1, h2, h3, h4, p { margin: 0; }
+      button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
+      table { border-collapse: collapse; width: 100%; }
+      th { font-weight: 500; text-align: left; }
+      [hidden] { display: none !important; }
+      .muted { color: hsl(var(--muted-foreground)); }
+      .row { display: flex; align-items: center; gap: 8px; }
+      .wrapflex { flex-wrap: wrap; }
+      .spacer { margin-left: auto; }
+
+      .top {
+        position: sticky; top: 0; z-index: 30;
+        background: hsl(var(--background) / 0.92);
+        backdrop-filter: blur(8px);
+        border-bottom: 1px solid hsl(var(--border));
+      }
+      .top-in { max-width: 1160px; margin: 0 auto; padding: 0 20px; display: flex; align-items: center; gap: 16px; height: 56px; }
+      .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; white-space: nowrap; }
+      .logo { width: 28px; height: 28px; border-radius: 8px; background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); display: grid; place-items: center; }
+      .tabs { display: flex; gap: 2px; margin-left: 8px; overflow-x: auto; }
+      .tab {
+        height: 32px; padding: 0 12px; border-radius: 8px; font-size: 13px; font-weight: 500;
+        color: hsl(var(--muted-foreground)); white-space: nowrap; display: inline-flex; align-items: center; gap: 6px;
+        transition: background 0.15s, color 0.15s;
+      }
+      .tab:hover { background: hsl(var(--accent)); color: hsl(var(--foreground)); }
+      .tab[aria-selected="true"] { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); }
+      .btn { height: 32px; padding: 0 10px; border-radius: 8px; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; }
+      .btn:hover { background: hsl(var(--accent)); }
+      .btn-primary { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); }
+      .btn-primary:hover { background: hsl(var(--primary) / 0.9); }
+      .btn-outline { border: 1px solid hsl(var(--border)); }
+      .btn-danger { color: rgb(var(--bad)); }
+      .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+      .btn-xs { height: 26px; padding: 0 8px; font-size: 12px; border-radius: 7px; }
+      .switch { width: 34px; height: 20px; border-radius: 999px; background: hsl(var(--border)); position: relative; transition: background 0.15s; flex: none; }
+      .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform 0.15s; }
+      .switch[aria-checked="true"] { background: rgb(var(--violet)); }
+      .switch[aria-checked="true"]::after { transform: translateX(14px); }
+      .switch[disabled] { opacity: 0.45; cursor: not-allowed; }
+
+      .wrap { max-width: 1160px; margin: 0 auto; padding: 32px 20px 80px; }
+      .h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
+      .lead { margin-top: 10px; max-width: 860px; font-size: 15px; color: hsl(var(--muted-foreground)); }
+      .lead b { color: hsl(var(--foreground)); }
+      .sec { margin-top: 36px; }
+      .sec > h2 { font-size: 18px; font-weight: 600; }
+      .sec > .sub { margin: 4px 0 14px; max-width: 860px; font-size: 13.5px; color: hsl(var(--muted-foreground)); }
+      .card { border: 1px solid hsl(var(--border)); background: hsl(var(--card)); border-radius: var(--radius); padding: 16px; }
+      .grid { display: grid; gap: 12px; }
+      .g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      @media (max-width: 820px) {
+        .g2, .g3 { grid-template-columns: 1fr; }
+        .top-in { padding: 0 12px; }
+        .wrap { padding: 24px 16px 64px; }
+      }
+      ul.list { margin: 0; padding-left: 18px; font-size: 13.5px; }
+
+      .tag { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 999px; font-size: 11.5px; font-weight: 500; white-space: nowrap; }
+      .t-ok { background: rgb(var(--ok) / 0.12); color: rgb(var(--ok)); }
+      .t-bad { background: rgb(var(--bad) / 0.12); color: rgb(var(--bad)); }
+      .t-warn { background: rgb(var(--warn) / 0.12); color: rgb(var(--warn)); }
+      .t-info { background: rgb(var(--info) / 0.12); color: rgb(var(--info)); }
+      .t-violet { background: rgb(var(--violet) / 0.12); color: rgb(var(--violet)); }
+      .t-mute { background: hsl(var(--muted)); color: hsl(var(--muted-foreground)); }
+
+      .callout { display: flex; gap: 10px; padding: 12px 14px; border-radius: var(--radius); font-size: 13.5px; border: 1px solid; }
+      .callout > i { margin-top: 3px; }
+      .c-info { background: rgb(var(--info) / 0.07); border-color: rgb(var(--info) / 0.3); }
+      .c-info > i { color: rgb(var(--info)); }
+      .c-warn { background: rgb(var(--warn) / 0.07); border-color: rgb(var(--warn) / 0.3); }
+      .c-warn > i { color: rgb(var(--warn)); }
+      .c-bad { background: rgb(var(--bad) / 0.07); border-color: rgb(var(--bad) / 0.3); }
+      .c-bad > i { color: rgb(var(--bad)); }
+      .c-ok { background: rgb(var(--ok) / 0.07); border-color: rgb(var(--ok) / 0.3); }
+      .c-ok > i { color: rgb(var(--ok)); }
+
+      .flow { display: flex; align-items: stretch; gap: 6px; flex-wrap: wrap; padding: 14px; border-radius: var(--radius); }
+      .flow .node { flex: 1 1 140px; border: 1px solid hsl(var(--border)); background: hsl(var(--card)); border-radius: 10px; padding: 10px 12px; font-size: 12.5px; }
+      .flow .node b { display: block; font-size: 13px; margin-bottom: 2px; }
+      .flow .node.hl { border-color: hsl(var(--primary)); box-shadow: 0 0 0 1px hsl(var(--primary)); }
+      .flow .arrow { display: grid; place-items: center; color: hsl(var(--muted-foreground)); }
+
+      .cmp-wrap { overflow-x: auto; border: 1px solid hsl(var(--border)); border-radius: var(--radius); }
+      .cmp th, .cmp td { padding: 9px 12px; font-size: 13px; vertical-align: top; border-bottom: 1px solid hsl(var(--border)); }
+      .cmp tr:last-child th, .cmp tr:last-child td { border-bottom: 0; }
+      .cmp thead th { background: hsl(var(--muted)); font-size: 12.5px; white-space: nowrap; }
+      .cmp tbody th { width: 120px; color: hsl(var(--muted-foreground)); font-weight: 500; }
+      .cmp .y { color: rgb(var(--ok)); }
+      .cmp .m { color: rgb(var(--warn)); font-weight: 500; }
+
+      .steps { list-style: none; counter-reset: s; display: grid; gap: 12px; }
+      .steps li { counter-increment: s; position: relative; padding-left: 32px; font-size: 13.5px; }
+      .steps li::before {
+        content: counter(s); position: absolute; left: 0; top: 0; width: 22px; height: 22px; border-radius: 50%;
+        background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); display: grid; place-items: center; font-size: 12px; font-weight: 600;
+      }
+      .steps li small { display: block; color: hsl(var(--muted-foreground)); font-size: 12.5px; }
+
+      .codeblock { background: hsl(var(--muted)); border-radius: var(--radius); padding: 14px; font-family: "Geist Mono", "SF Mono", Consolas, monospace; font-size: 12.5px; overflow-x: auto; }
+      .codeblock pre { margin: 0; white-space: pre-wrap; }
+
+      .frame { border: 1px solid hsl(var(--border)); border-radius: 12px; overflow: hidden; background: hsl(var(--background)); }
+      .frame-bar { display: flex; align-items: center; gap: 6px; padding: 8px 12px; background: hsl(var(--muted)); font-size: 12px; color: hsl(var(--muted-foreground)); }
+      .dot { width: 9px; height: 9px; border-radius: 50%; background: hsl(var(--border)); }
+      .proto { min-height: 420px; padding: 16px; }
+
+      .note { outline: 1.5px dashed rgb(var(--violet)); outline-offset: 3px; position: relative; }
+      .note-txt { display: none; margin-top: 6px; font-size: 11.5px; line-height: 1.5; color: rgb(var(--violet)); }
+      .show-notes .note-txt { display: block; }
+      body:not(.show-notes) .note { outline: none; }
+
+      .toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); z-index: 60; pointer-events: none; }
+      .toast > div { display: flex; align-items: center; gap: 8px; border: 1px solid hsl(var(--border)); background: hsl(var(--card)); border-radius: 10px; padding: 10px 14px; font-size: 13px; box-shadow: 0 8px 24px rgb(0 0 0 / 0.12); }
+
+      /* 原型扩展 */
+      .prov-card { border: 1px solid hsl(var(--border)); border-radius: 12px; padding: 14px; background: hsl(var(--card)); }
+      .badge { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border-radius: 999px; background: hsl(var(--muted)); color: hsl(var(--muted-foreground)); font-size: 11px; white-space: nowrap; }
+      .badge.on { background: rgb(var(--ok) / 0.12); color: rgb(var(--ok)); }
+      .badge.off { background: rgb(var(--bad) / 0.1); color: rgb(var(--bad)); }
+      .badge.unknown { background: rgb(var(--warn) / 0.12); color: rgb(var(--warn)); }
+      .filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+      .field { height: 30px; border: 1px solid hsl(var(--border)); background: transparent; border-radius: 8px; padding: 0 9px; font: inherit; font-size: 12.5px; color: inherit; }
+      .field:focus { outline: 2px solid hsl(var(--border)); }
+      .proto-table th, .proto-table td { padding: 8px 9px; font-size: 12.5px; border-bottom: 1px solid hsl(var(--border)); vertical-align: middle; }
+      .proto-table thead th { background: hsl(var(--muted)); white-space: nowrap; }
+      .proto-table tr:last-child td { border-bottom: 0; }
+      .empty { padding: 28px 12px; text-align: center; color: hsl(var(--muted-foreground)); font-size: 13px; border: 1px dashed hsl(var(--border)); border-radius: 10px; }
+      .banner { display: flex; gap: 8px; align-items: flex-start; padding: 9px 12px; border-radius: 9px; font-size: 12.5px; border: 1px solid; }
+      .banner.bad { background: rgb(var(--bad) / 0.07); border-color: rgb(var(--bad) / 0.3); color: rgb(var(--bad)); }
+      .banner.warn { background: rgb(var(--warn) / 0.07); border-color: rgb(var(--warn) / 0.3); color: rgb(var(--warn)); }
+      .banner.ok { background: rgb(var(--ok) / 0.07); border-color: rgb(var(--ok) / 0.3); color: rgb(var(--ok)); }
+      .cat-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+      .cat { height: 28px; padding: 0 10px; border-radius: 8px; border: 1px solid hsl(var(--border)); font-size: 12px; }
+      .cat.active { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); border-color: transparent; }
+      .cat[disabled] { opacity: 0.45; cursor: not-allowed; }
+      .kv { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 6px 10px; font-size: 12.5px; }
+      .kv dt { color: hsl(var(--muted-foreground)); }
+      .kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+      .spinner { display: inline-block; width: 12px; height: 12px; border: 2px solid hsl(var(--border)); border-top-color: hsl(var(--foreground)); border-radius: 50%; animation: spin 0.8s linear infinite; }
+      .spin { animation: spin 0.8s linear infinite; }
+      @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+  </head>
+
+  <body class="show-notes">
+    <header class="top">
+      <div class="top-in">
+        <div class="brand">
+          <span class="logo"><i data-lucide="layout-dashboard"></i></span>模型供应商与模型管理
+        </div>
+        <div class="tabs" role="tablist">
+          <button class="tab" role="tab" data-tab="overview" aria-selected="true">
+            <i data-lucide="map"></i>总览
+          </button>
+          <button class="tab" role="tab" data-tab="demo" aria-selected="false">
+            <i data-lucide="mouse-pointer-click"></i>交互演示
+          </button>
+          <button class="tab" role="tab" data-tab="proto" aria-selected="false">
+            <i data-lucide="layout-dashboard"></i>可点击原型
+          </button>
+          <button class="tab" role="tab" data-tab="impl" aria-selected="false">
+            <i data-lucide="database"></i>数据与接口
+          </button>
+        </div>
+        <div class="spacer row">
+          <label class="row muted" style="font-size: 12px">
+            设计标注
+            <button class="switch" id="notesSw" role="switch" aria-checked="true" onclick="toggleNotes()"></button>
+          </label>
+          <button class="btn" onclick="document.documentElement.classList.toggle('dark')" aria-label="切换明暗主题">
+            <i data-lucide="sun-moon"></i>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <!-- ============ 1. 总览 ============ -->
+      <section id="tab-overview">
+        <h1 class="h1">让模型可以被开放、停用、看懂</h1>
+        <p class="lead">
+          现在管理端只能增删改查供应商，模型列表是「实时拉取、弹窗看一眼」。这份设计补上
+          <b>模型目录落库、模型级开关、能力与类型展示、同步规则、用户选择偏好</b>。
+          边界：<b>本期不做自动降级路由、预算和调用统计</b>。
+        </p>
+
+        <div class="callout c-info" style="margin-top: 16px">
+          <i data-lucide="info"></i>
+          <div>
+            <b>阅读说明。</b>事实来自仓库代码与 2026-12-09 的公开文档调研；原型数据是示意，不是真实调用。
+            一期已实现；本页原型数据仍是示意，不是真实调用。核实度图例：
+            <span class="tag t-ok">已核对官方页面 / 仓库</span>
+            <span class="tag t-info">调研检索，未逐条复核</span>
+            <span class="tag t-warn">未验证 · 需实测</span>
+          </div>
+        </div>
+
+        <div class="sec">
+          <h2>主线：从接入供应商到用户选中模型</h2>
+          <p class="sub">这张图回答「一条配置请求怎么走、谁负责哪一段」。</p>
+          <div class="flow note">
+            <div class="node"><b>1. 供应商</b>协议、根地址、加密 Key</div>
+            <div class="arrow"><i data-lucide="arrow-right"></i></div>
+            <div class="node hl"><b>2. 同步模型</b>拉 /models，落库并识别能力</div>
+            <div class="arrow"><i data-lucide="arrow-right"></i></div>
+            <div class="node"><b>3. 管理员开放</b>模型默认停用，逐个开启</div>
+            <div class="arrow"><i data-lucide="arrow-right"></i></div>
+            <div class="node"><b>4. 用户选择</b>按分类看到已开放模型</div>
+            <div class="arrow"><i data-lucide="arrow-right"></i></div>
+            <div class="node hl"><b>5. 偏好解析</b>后续调用沿用，失效则提示重选</div>
+          </div>
+          <div class="note-txt">
+            设计：供应商是凭据，模型目录是供应商的从属资源；管理员负责「开放」，用户只负责「选择」。
+            解析模型时不读供应商默认模型，而读用户偏好。
+          </div>
+          <div class="callout c-warn" style="margin-top: 10px">
+            <i data-lucide="corner-down-right"></i>
+            <div>
+              <b>没有可用模型时：</b>用户端返回空状态「管理员尚未开放任何模型」，解析返回
+              <code>30009</code>，不静默降级到假回答，也不自动切到未开放模型。
+            </div>
+          </div>
+        </div>
+
+        <div class="sec">
+          <h2>形态分类</h2>
+          <p class="sub">三块职责分开，避免把「凭据」「目录」「偏好」揉成一个表单。</p>
+          <div class="grid g3">
+            <div class="card">
+              <div class="row"><i data-lucide="plug"></i><b>供应商配置</b></div>
+              <div class="row wrapflex" style="margin-top: 6px"><span class="tag t-info">凭据</span></div>
+              <p class="muted" style="font-size: 13px; margin-top: 8px">
+                <b>名称、协议、根地址、Key。</b>Key 加密落库，接口只回「已配置 / 缺失」。
+              </p>
+            </div>
+            <div class="card">
+              <div class="row"><i data-lucide="boxes"></i><b>模型目录</b></div>
+              <div class="row wrapflex" style="margin-top: 6px"><span class="tag t-violet">新增</span></div>
+              <p class="muted" style="font-size: 13px; margin-top: 8px">
+                <b>模型 ID、类型、能力、上下文、开关。</b>同步严格对齐，新模型默认停用。
+              </p>
+            </div>
+            <div class="card">
+              <div class="row"><i data-lucide="user-round"></i><b>用户偏好</b></div>
+              <div class="row wrapflex" style="margin-top: 6px"><span class="tag t-ok">新增</span></div>
+              <p class="muted" style="font-size: 13px; margin-top: 8px">
+                <b>每个用户按分类选一次。</b>本期只开放文本，图像 / 音频 / 视频先预留。
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="sec">
+          <h2>对比：为什么选持久化目录</h2>
+          <p class="sub">对比的是「能力展示 + 模型级开关 + 用户偏好」这三件事能不能落地。</p>
+          <div class="cmp-wrap">
+            <table class="cmp">
+              <thead>
+                <tr><th></th><th>实时拉取</th><th>外部模型目录</th><th>持久化目录（本设计）</th></tr>
+              </thead>
+              <tbody>
+                <tr><th>模型级开关</th><td class="m">临时，刷新丢失</td><td class="m">目录不提供管理开关</td><td class="y">持久化，按供应商内模型</td></tr>
+                <tr><th>能力 / 类型</th><td class="m">依赖供应商返回</td><td class="y">可补全，但依赖外网</td><td class="y">内置映射 + 规则</td></tr>
+                <tr><th>用户偏好</th><td>无法落地</td><td class="m">部分可做</td><td class="y">按用户 + 分类保存</td></tr>
+                <tr><th>实现复杂度</th><td class="y">低</td><td class="m">中高</td><td class="m">中</td></tr>
+                <tr><th>核实度</th>
+                  <td><span class="tag t-info">基于现有代码</span></td>
+                  <td><span class="tag t-warn">未验证外网稳定性</span></td>
+                  <td><span class="tag t-ok">已对照仓库与调研</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="sec">
+          <h2>当管理员接入一个新供应商时，会发生什么</h2>
+          <p class="sub">这条路径覆盖「同步成功、同步失败、模型默认关闭、用户暂时不可选」。</p>
+          <div class="grid g2">
+            <div class="card">
+              <ol class="steps" style="margin: 0; padding: 0">
+                <li><b>保存供应商。</b><small>Key 加密；保存成功后自动触发一次同步。</small></li>
+                <li><b>拉取 /models。</b><small>失败不破坏旧数据，界面显示失败原因。</small></li>
+                <li><b>落库模型。</b><small>新模型 <code>enabled=false</code>；已存在模型保留原开关。</small></li>
+                <li><b>管理员开放。</b><small>在模型表逐个开放；用户端才看得到。</small></li>
+                <li><b>用户选择。</b><small>按分类保存偏好；下次调用不再要求选择。</small></li>
+              </ol>
+            </div>
+            <div class="card">
+              <div class="callout c-warn">
+                <i data-lucide="triangle-alert"></i>
+                <div>
+                  <b>边界：默认停用 + 严格删除</b>
+                  <ul class="list" style="margin-top: 6px">
+                    <li>新模型不会自动暴露给用户。</li>
+                    <li>供应商不再返回的模型会被删除。</li>
+                    <li>被删模型若在用户偏好里，下次提示重选，不自动换。</li>
+                  </ul>
+                </div>
+              </div>
+              <p class="muted" style="font-size: 12.5px; margin-top: 10px">
+                交付时要提前告知：这是「管理员显式开放」模型的管理方式，不是开箱即用。
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 2. 交互演示 ============ -->
+      <section id="tab-demo" hidden>
+        <h1 class="h1">开关与可用性模拟</h1>
+        <p class="lead">
+          改三个开关，看「用户端能不能选到模型、解析会返回什么」。
+          <b>模型 B 是嵌入模型，不出现在文本选择器里</b>；这是类型筛选的示意。
+        </p>
+        <div class="grid g2" style="margin-top: 20px; grid-template-columns: 280px minmax(0, 1fr)">
+          <div class="card">
+            <div class="row" style="justify-content: space-between">
+              <b>供应商</b>
+              <button class="switch" id="demoProviderSw" role="switch" aria-checked="true" onclick="toggleDemo('provider')"></button>
+            </div>
+            <p class="muted" style="font-size: 12.5px; margin-top: 6px">OpenAI 兼容 · 已配置 Key</p>
+            <hr style="border: 0; border-top: 1px solid hsl(var(--border)); margin: 14px 0" />
+            <div class="row" style="justify-content: space-between">
+              <b>模型 A · GPT-4o</b>
+              <button class="switch" id="demoModelASw" role="switch" aria-checked="true" onclick="toggleDemo('modelA')"></button>
+            </div>
+            <div class="row wrapflex" style="margin-top: 6px">
+              <span class="tag t-info">chat</span><span class="badge">视觉</span><span class="badge">工具</span><span class="badge">推理</span>
+            </div>
+            <hr style="border: 0; border-top: 1px solid hsl(var(--border)); margin: 14px 0" />
+            <div class="row" style="justify-content: space-between">
+              <b>模型 B · Embedding</b>
+              <button class="switch" id="demoModelBSw" role="switch" aria-checked="true" onclick="toggleDemo('modelB')"></button>
+            </div>
+            <div class="row wrapflex" style="margin-top: 6px">
+              <span class="tag t-mute">embedding</span><span class="muted" style="font-size: 12px">内部使用</span>
+            </div>
+            <p class="muted" style="font-size: 12px; margin-top: 12px">
+              示意，非真实调用。供应商停用后，所有模型都不可用。
+            </p>
+          </div>
+          <div class="card" id="demoPanel"></div>
+        </div>
+      </section>
+
+      <!-- ============ 3. 可点击原型 ============ -->
+      <section id="tab-proto" hidden>
+        <h1 class="h1">管理端 + 用户端选择器原型</h1>
+        <p class="lead">
+          可点击原型，数据在内存里，刷新复原。预置了一个已同步的供应商和 3 个模型。
+          可以走一遍：<b>供应商详情 → 模型表 → 开关模型 → 看用户端预览</b>。
+          想看失败：点「模拟同步失败」。
+        </p>
+        <div class="frame" style="margin-top: 18px">
+          <div class="frame-bar">
+            <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+            <span style="margin-left: 8px">admin.example.com / LLM / 供应商与模型</span>
+          </div>
+          <div class="proto" id="proto"></div>
+        </div>
+      </section>
+
+      <!-- ============ 4. 数据与接口 ============ -->
+      <section id="tab-impl" hidden>
+        <h1 class="h1">数据与接口（提案）</h1>
+        <p class="lead">
+          以下契约已按一期实现落地；页面原型仍是示意。对应 Markdown 设计文档第 6 / 8 节。
+          <b>关系表 → 数据模型 → 接口 → 伪代码 → 已确认的决定</b>。
+        </p>
+
+        <div class="sec">
+          <h2>关系</h2>
+          <p class="sub">谁绑谁、为什么；用户偏好为什么不外键到模型。</p>
+          <div class="cmp-wrap">
+            <table class="cmp">
+              <thead><tr><th>对象</th><th>关系</th><th>为什么</th></tr></thead>
+              <tbody>
+                <tr><th>供应商 → 模型</th><td><code>1 : N</code>，删除供应商级联删除模型</td><td>模型目录是供应商的从属资源</td></tr>
+                <tr><th>用户 → 偏好</th><td><code>1 : N</code>，按 <code>category</code> 各一条</td><td>文本 / 图像 / 音频 / 视频可分别选择</td></tr>
+                <tr><th>偏好 → 模型</th><td>只存 <code>provider_id + model_id</code>，不建外键</td><td>模型删除时保留偏好行，读取时返回「不可用」并引导重选</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="sec">
+          <h2>数据模型</h2>
+          <p class="sub">沿用现有迁移执行器；新增两张表，供应商表加一个同步时间。</p>
+          <div class="cmp-wrap">
+            <table class="cmp">
+              <thead><tr><th colspan="2"><code>provider_models</code> 表（提案）</th></tr></thead>
+              <tbody>
+                <tr><th>id</th><td>BIGSERIAL 主键</td></tr>
+                <tr><th>provider_id</th><td>BIGINT NOT NULL，FK <code>model_providers(id) ON DELETE CASCADE</code></td></tr>
+                <tr><th>model_id</th><td>TEXT NOT NULL，供应商模型 ID；与 provider_id 唯一</td></tr>
+                <tr><th>display_name</th><td>TEXT NOT NULL DEFAULT ''，展示名</td></tr>
+                <tr><th>model_type</th><td>TEXT NOT NULL DEFAULT 'unknown'：chat / embedding / rerank / image / audio / transcription / speech / video / moderation / unknown</td></tr>
+                <tr><th>input_modalities / output_modalities</th><td>JSONB NOT NULL DEFAULT '[]'，如 <code>["text","image"]</code></td></tr>
+                <tr><th>supports_vision / tools / reasoning / streaming / json_mode</th><td>BOOLEAN NULL：true 支持、false 不支持、NULL 未知</td></tr>
+                <tr><th>context_window / max_output_tokens</th><td>INTEGER NULL；未知不写 0</td></tr>
+                <tr><th>input_price_per_mtok / output_price_per_mtok</th><td>NUMERIC(12,4) NULL；可选元数据</td></tr>
+                <tr><th>enabled</th><td>BOOLEAN NOT NULL DEFAULT FALSE；新模型默认停用</td></tr>
+                <tr><th>metadata_source</th><td>TEXT NOT NULL DEFAULT 'unknown'：provider / builtin / unknown</td></tr>
+                <tr><th>metadata / synced_at</th><td>JSONB 原始响应片段；TIMESTAMPTZ 最近同步</td></tr>
+                <tr><th>created_at / updated_at</th><td>TIMESTAMPTZ 标准时间</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="cmp-wrap" style="margin-top: 12px">
+            <table class="cmp">
+              <thead><tr><th colspan="2"><code>user_model_preferences</code> 表（提案）</th></tr></thead>
+              <tbody>
+                <tr><th>user_id</th><td>BIGINT，主键之一，FK <code>users(id) ON DELETE CASCADE</code></td></tr>
+                <tr><th>category</th><td>TEXT，主键之一：text / image / audio / video</td></tr>
+                <tr><th>provider_id / model_id</th><td>BIGINT / TEXT NOT NULL；只存引用，不建到模型的外键</td></tr>
+                <tr><th>updated_at</th><td>TIMESTAMPTZ NOT NULL</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="muted" style="font-size: 12.5px; margin-top: 10px">
+            迁移：<code>0005_create_llm_models.sql</code>、<code>0006_create_user_llm_preferences.sql</code>；
+            <code>model_providers</code> 加 <code>last_synced_at</code>，<code>default_model</code> 保留但废弃，后续按 Expand–Contract 删除。
+          </p>
+        </div>
+
+        <div class="sec">
+          <h2>接口</h2>
+          <div class="cmp-wrap">
+            <table class="cmp">
+              <thead><tr><th>方法与路径</th><th>说明</th></tr></thead>
+              <tbody>
+                <tr><th><code>GET /api/v1/admin/model-providers</code></th><td>列表；含模型计数、最近同步、状态</td></tr>
+                <tr><th><code>POST /api/v1/admin/model-providers</code></th><td>新增；保存后自动同步</td></tr>
+                <tr><th><code>POST /api/v1/admin/model-providers/:id/sync</code></th><td>同步模型；返回 added / updated / deleted / unknown_capability</td></tr>
+                <tr><th><code>GET /api/v1/admin/model-providers/:id/models</code></th><td>分页模型；q / type / capability / enabled / page / size</td></tr>
+                <tr><th><code>PATCH /api/v1/admin/model-providers/:id/models/:modelRowID</code></th><td>单模型开关；body <code>{enabled}</code></td></tr>
+                <tr><th><code>POST /api/v1/admin/model-providers/:id/test</code></th><td>测试；body <code>{model_id?}</code></td></tr>
+                <tr><th><code>GET /api/v1/models?category=text</code></th><td>当前用户可选的已开放模型</td></tr>
+                <tr><th><code>GET /api/v1/auth/model-preference</code></th><td>当前偏好 + 有效性 + 失效原因</td></tr>
+                <tr><th><code>PUT /api/v1/auth/model-preference</code></th><td>保存偏好；body <code>{category, provider_id, model_id}</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="muted" style="font-size: 12.5px; margin-top: 10px">
+            新增错误码：<code>30008</code> 模型不可用、<code>30009</code> 没有可用模型、<code>30010</code> 尚未选择模型。
+          </p>
+        </div>
+
+        <div class="sec">
+          <h2>核心流程伪代码</h2>
+          <div class="codeblock"><pre>// 同步（提案）
+func SyncModels(ctx, providerID) (SyncResult, error) {
+  p := providerRepo.GetByID(ctx, providerID)
+  remote, err := providerFor(p).ListModels(ctx)   // 网络调用在事务外
+  if err != nil { return SyncResult{}, translate(err) }
+
+  metas := catalog.Detect(remote)                 // 类型 + 三态能力
+  return modelRepo.WithTx(ctx, func(tx) (SyncResult, error) {
+    existing := listByProviderForUpdate(tx, providerID)
+    upsert(metas, keepEnabled = true, newEnabled = false)
+    delete(existing - remoteIDs)                  // 严格对齐
+    updateProviderLastSyncedAt(tx, providerID)
+    return counts
+  })
+}
+
+// 解析用户偏好（提案）
+func ResolveUserModel(ctx, userID, category) (ModelRef, error) {
+  pref := prefRepo.Get(userID, category)
+  if pref == nil { return ModelRef{}, ErrModelNotSelected } // 30010
+  model := modelRepo.GetByProviderAndModel(pref.providerID, pref.modelID)
+  provider := providerRepo.GetByID(pref.providerID)
+  if model == nil || !model.Enabled || !provider.Enabled {
+    return ModelRef{}, ErrModelUnavailable                   // 30008
+  }
+  return ModelRef{pref.providerID, pref.modelID}, nil
+}</pre></div>
+        </div>
+
+        <div class="sec">
+          <h2>已确认的决定</h2>
+          <div class="card">
+            <ol class="list" style="padding-left: 18px">
+              <li><b>持久化模型表 + 实时同步。</b>因为模型开关和能力信息要持久生效。</li>
+              <li><b>能力 / 类型全自动识别，不提供人工编辑。</b>内置映射 + 规则 + 供应商字段。</li>
+              <li><b>模型开关按供应商内模型维度。</b>唯一键 <code>(provider_id, model_id)</code>。</li>
+              <li><b>管理页两段式：供应商列表 + 详情（概览 / 模型）。</b></li>
+              <li><b>本期只做管理闭环，不做自动降级路由。</b></li>
+              <li><b>同步严格对齐，供应商不再返回的模型自动删除。</b></li>
+              <li><b>不允许手动添加模型</b>，只以供应商 /models 为准。</li>
+              <li><b>不设管理员默认模型。</b>用户从模型列表选一次，按用户偏好保存。</li>
+              <li><b>偏好失效提示并让用户重选</b>，不自动切换。</li>
+              <li><b>手动同步 + 保存供应商后自动一次。</b>不做后台定时任务。</li>
+              <li><b>新模型默认停用，管理员显式开放。</b></li>
+              <li><b>未来按文本 / 图像 / 音频 / 视频分类。</b>本期只开放文本，其余分类禁用并写明原因。</li>
+              <li><b>主文档已回写。</b>见 Markdown 第 11 节。</li>
+            </ol>
+          </div>
+        </div>
+
+        <div class="sec">
+          <h2>仍待确认</h2>
+          <div class="card">
+            <ul class="list" style="padding-left: 18px">
+              <li><code>30008–30010</code> 的具体号段与现有错误码对齐。</li>
+              <li><code>default_model</code> 列的删除排期。</li>
+              <li>图像 / 音频 / 视频业务入口与验收标准。</li>
+              <li>模型详情是否展示价格；价格数据来源。</li>
+              <li>用户偏好是否允许「跟随最新」动态解析。</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+      const $ = (s, r = document) => r.querySelector(s);
+      const esc = (s) =>
+        String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+      const icons = () => {
+        if (window.lucide) lucide.createIcons();
+      };
+
+      function toggleNotes() {
+        const on = document.body.classList.toggle("show-notes");
+        $("#notesSw").setAttribute("aria-checked", String(on));
+      }
+
+      let toastTimer;
+      function toast(msg, kind = "ok") {
+        const icon = { ok: "circle-check", bad: "circle-x", warn: "triangle-alert" }[kind] || "info";
+        $("#toast").innerHTML = `<div><i data-lucide="${icon}" style="color: rgb(var(--${kind}))"></i>${esc(msg)}</div>`;
+        icons();
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => ($("#toast").innerHTML = ""), 2400);
+      }
+
+      function showTab(id) {
+        document.querySelectorAll("main > section").forEach((s) => (s.hidden = s.id !== "tab-" + id));
+        document.querySelectorAll(".tab[data-tab]").forEach((t) => t.setAttribute("aria-selected", String(t.dataset.tab === id)));
+        window.scrollTo(0, 0);
+      }
+      document.querySelectorAll(".tab[data-tab]").forEach((t) => t.addEventListener("click", () => showTab(t.dataset.tab)));
+
+      /* ============ 交互演示 ============ */
+      const DEMO = { provider: true, modelA: true, modelB: true };
+
+      function toggleDemo(key) {
+        DEMO[key] = !DEMO[key];
+        renderDemo();
+      }
+
+      function renderDemo() {
+        $("#demoProviderSw").setAttribute("aria-checked", String(DEMO.provider));
+        $("#demoModelASw").setAttribute("aria-checked", String(DEMO.modelA));
+        $("#demoModelBSw").setAttribute("aria-checked", String(DEMO.modelB));
+
+        const aAvailable = DEMO.provider && DEMO.modelA;
+        const bAvailable = DEMO.provider && DEMO.modelB;
+        const reason = !DEMO.provider
+          ? "供应商已停用，所有模型不可用"
+          : !DEMO.modelA
+            ? "模型 A 已停用，文本选择器没有可用模型"
+            : "";
+
+        $("#demoPanel").innerHTML = `
+          <div class="row" style="justify-content: space-between">
+            <div>
+              <h3 style="font-size: 15px">用户端解析结果</h3>
+              <p class="muted" style="font-size: 12.5px; margin-top: 4px">有效可用 = 供应商启用 && 模型启用 && 类型匹配</p>
+            </div>
+            <span class="tag ${aAvailable ? "t-ok" : "t-bad"}">${aAvailable ? "可用" : "不可用"}</span>
+          </div>
+          <div class="callout ${aAvailable ? "c-ok" : "c-bad"}" style="margin-top: 12px">
+            <i data-lucide="${aAvailable ? "circle-check" : "circle-x"}"></i>
+            <div>
+              <b>文本分类：</b>${aAvailable ? "GPT-4o 可被选择" : "没有可用模型"}
+              <div class="muted" style="font-size: 12.5px; margin-top: 4px">${esc(reason || "用户首次选择后保存偏好，后续沿用。")}</div>
+            </div>
+          </div>
+          <div style="margin-top: 12px">
+            <div class="cat-tabs">
+              <button class="cat active">文本</button>
+              <button class="cat" disabled title="暂无该领域功能">图像</button>
+              <button class="cat" disabled title="暂无该领域功能">音频</button>
+              <button class="cat" disabled title="暂无该领域功能">视频</button>
+            </div>
+          </div>
+          <div class="prov-card" style="margin-top: 10px">
+            <div class="row" style="justify-content: space-between">
+              <div>
+                <b>GPT-4o</b>
+                <div class="muted" style="font-size: 12px">OpenAI 兼容 · chat · 128K</div>
+              </div>
+              <span class="badge on">已开放</span>
+            </div>
+            <div class="row wrapflex" style="margin-top: 6px">
+              <span class="badge">视觉</span><span class="badge">工具</span><span class="badge">推理</span>
+            </div>
+          </div>
+          <div class="prov-card" style="margin-top: 8px; opacity: ${bAvailable ? 1 : 0.55}">
+            <div class="row" style="justify-content: space-between">
+              <div>
+                <b>text-embedding-3-large</b>
+                <div class="muted" style="font-size: 12px">embedding · 不进入文本选择器</div>
+              </div>
+              <span class="tag t-mute">内部使用</span>
+            </div>
+          </div>
+          <p class="muted" style="font-size: 12px; margin-top: 12px">
+            示意：模型 B 是嵌入模型，类型筛选会把它挡在文本选择器之外。
+          </p>
+        `;
+        icons();
+      }
+
+      /* ============ 可点击原型 ============ */
+      function initialProto() {
+        return {
+          view: "detail",
+          detailTab: "models",
+          provider: {
+            name: "OpenAI 兼容",
+            protocol: "openai",
+            base_url: "https://api.openai.com/v1",
+            key: "已配置",
+            enabled: true,
+            lastSync: "2026-12-09 10:12",
+          },
+          models: [
+            { id: 1, model_id: "gpt-4o", name: "GPT-4o", type: "chat", caps: ["vision", "tools", "reasoning"], context: "128K", enabled: true },
+            { id: 2, model_id: "text-embedding-3-large", name: "Embedding 3 Large", type: "embedding", caps: [], context: "8K", enabled: false },
+            { id: 3, model_id: "claude-3-5-sonnet", name: "Claude 3.5 Sonnet", type: "chat", caps: ["vision", "tools"], context: "200K", enabled: true },
+          ],
+          synced: true,
+          syncing: false,
+          error: "",
+          query: "",
+          type: "",
+          status: "",
+        };
+      }
+
+      let proto = initialProto();
+
+      function resetProto() {
+        proto = initialProto();
+        toast("原型已重置");
+        renderProto();
+      }
+
+      function renderProto() {
+        if (proto.view === "list") {
+          $("#proto").innerHTML = listHTML();
+        } else {
+          $("#proto").innerHTML = detailHTML();
+        }
+        icons();
+      }
+
+      function listHTML() {
+        const total = proto.models.length;
+        const enabled = proto.models.filter((m) => m.enabled).length;
+        return `
+          <div class="row" style="justify-content: space-between">
+            <div>
+              <h2 style="font-size: 17px">模型供应商</h2>
+              <p class="muted" style="font-size: 12.5px; margin-top: 4px">供应商配置与模型开放分开管理；模型默认停用。</p>
+            </div>
+            <button class="btn btn-primary" onclick="toast('原型里新增供应商是示意')"><i data-lucide="plus"></i>添加供应商</button>
+          </div>
+          <div class="prov-card" style="margin-top: 14px">
+            <div class="row wrapflex" style="justify-content: space-between; align-items: flex-start">
+              <div style="min-width: 0">
+                <div class="row wrapflex">
+                  <b>${esc(proto.provider.name)}</b>
+                  <span class="tag t-info">openai</span>
+                  <span class="tag ${proto.provider.enabled ? "t-ok" : "t-bad"}">${proto.provider.enabled ? "已启用" : "已停用"}</span>
+                </div>
+                <div class="mono muted" style="font-size: 12px; margin-top: 4px">${esc(proto.provider.base_url)}</div>
+                <div class="muted" style="font-size: 12.5px; margin-top: 4px">
+                  模型 ${enabled}/${total} 已开放 · Key ${esc(proto.provider.key)} · 最近同步 ${esc(proto.provider.lastSync)}
+                </div>
+              </div>
+              <div class="row wrapflex">
+                <button class="switch" role="switch" aria-checked="${proto.provider.enabled}" onclick="toggleProvider()"></button>
+                <button class="btn btn-xs btn-outline" onclick="openDetail()">详情</button>
+                <button class="btn btn-xs btn-outline" onclick="syncModels()">同步</button>
+                <button class="btn btn-xs btn-outline" onclick="toast('测试供应商是示意')">测试</button>
+              </div>
+            </div>
+          </div>
+          <div class="callout c-info" style="margin-top: 12px">
+            <i data-lucide="mouse-pointer-click"></i>
+            <div>点「详情」进入模型表；也可以直接点开关停用供应商，看用户端预览会怎么变。</div>
+          </div>
+        `;
+      }
+
+      function detailHTML() {
+        const total = proto.models.length;
+        const enabled = proto.models.filter((m) => m.enabled).length;
+        return `
+          <div class="row wrapflex" style="justify-content: space-between; align-items: flex-start">
+            <div style="min-width: 0">
+              <div class="row wrapflex">
+                <button class="btn btn-xs btn-outline" onclick="backToList()"><i data-lucide="arrow-left"></i>返回</button>
+                <b style="font-size: 16px">${esc(proto.provider.name)}</b>
+                <span class="tag t-info">openai</span>
+                <span class="tag ${proto.provider.enabled ? "t-ok" : "t-bad"}">${proto.provider.enabled ? "已启用" : "已停用"}</span>
+              </div>
+              <div class="mono muted" style="font-size: 12px; margin-top: 5px">${esc(proto.provider.base_url)}</div>
+              <div class="muted" style="font-size: 12.5px; margin-top: 3px">
+                模型 ${enabled}/${total} 已开放 · Key ${esc(proto.provider.key)} · 最近同步 ${esc(proto.provider.lastSync)}
+              </div>
+            </div>
+            <div class="row wrapflex">
+              <button class="switch" role="switch" aria-checked="${proto.provider.enabled}" onclick="toggleProvider()"></button>
+              <button class="btn btn-xs btn-outline" onclick="syncModels()" ${proto.syncing ? "disabled" : ""}>
+                <i data-lucide="refresh-cw" class="${proto.syncing ? "spin" : ""}"></i>${proto.syncing ? "同步中…" : "同步模型"}
+              </button>
+              <button class="btn btn-xs btn-outline" onclick="failSync()">模拟同步失败</button>
+              <button class="btn btn-xs btn-danger" onclick="resetProto()">重置</button>
+            </div>
+          </div>
+          ${proto.error ? `<div class="banner bad" style="margin-top: 12px"><i data-lucide="circle-x"></i><div><b>同步失败：</b>${esc(proto.error)}<br /><span class="muted">旧数据保留，修正 Key 或网络后重试。</span></div></div>` : ""}
+          <div class="row" style="margin-top: 16px; border-bottom: 1px solid hsl(var(--border))">
+            <button class="tab" aria-selected="${proto.detailTab === "overview"}" onclick="setDetailTab('overview')">概览</button>
+            <button class="tab" aria-selected="${proto.detailTab === "models"}" onclick="setDetailTab('models')">模型</button>
+          </div>
+          <div style="margin-top: 14px">
+            ${proto.detailTab === "overview" ? overviewHTML() : modelsHTML()}
+          </div>
+        `;
+      }
+
+      function overviewHTML() {
+        return `
+          <div class="grid g2">
+            <div class="card">
+              <h3 style="font-size: 14px">配置摘要</h3>
+              <dl class="kv" style="margin-top: 10px">
+                <dt>协议</dt><dd>openai</dd>
+                <dt>根地址</dt><dd class="mono">${esc(proto.provider.base_url)}</dd>
+                <dt>API Key</dt><dd>${esc(proto.provider.key)}</dd>
+                <dt>最近同步</dt><dd>${esc(proto.provider.lastSync)}</dd>
+                <dt>模型</dt><dd>${proto.models.filter((m) => m.enabled).length} / ${proto.models.length} 已开放</dd>
+              </dl>
+            </div>
+            <div class="card">
+              <h3 style="font-size: 14px">用户端选择器预览</h3>
+              ${userPickerHTML()}
+            </div>
+          </div>
+          <div class="note note-txt" style="margin-top: 12px">
+            设计：概览页只做状态汇总；真正的开关和筛选在「模型」标签。用户端预览直接复用模型开关结果。
+          </div>
+        `;
+      }
+
+      function modelsHTML() {
+        return `
+          <div class="filters">
+            <input class="field" style="min-width: 180px" placeholder="搜索模型 ID / 展示名" value="${esc(proto.query)}" oninput="protoSearch(this.value)" />
+            <select class="field" onchange="protoType(this.value)">
+              <option value="" ${proto.type === "" ? "selected" : ""}>全部类型</option>
+              <option value="chat" ${proto.type === "chat" ? "selected" : ""}>chat</option>
+              <option value="embedding" ${proto.type === "embedding" ? "selected" : ""}>embedding</option>
+            </select>
+            <select class="field" onchange="protoStatus(this.value)">
+              <option value="" ${proto.status === "" ? "selected" : ""}>全部状态</option>
+              <option value="on" ${proto.status === "on" ? "selected" : ""}>已开放</option>
+              <option value="off" ${proto.status === "off" ? "selected" : ""}>已停用</option>
+            </select>
+            <span class="spacer"></span>
+          </div>
+          <div id="modelArea" style="margin-top: 12px">${modelAreaHTML()}</div>
+          <div class="note note-txt" style="margin-top: 12px">
+            设计：模型表只允许开关和测试，不提供「手动添加模型」和「编辑能力」；能力由同步自动识别。
+          </div>
+        `;
+      }
+
+      function modelAreaHTML() {
+        if (!proto.synced) {
+          return `<div class="empty"><b>尚未同步模型</b><br /><span class="muted">点右上「同步模型」从供应商拉取。</span></div>`;
+        }
+        if (proto.models.length === 0) {
+          return `<div class="empty"><b>供应商没有返回模型</b><br /><span class="muted">检查 Key、根地址或供应商权限。</span></div>`;
+        }
+        const q = proto.query.trim().toLowerCase();
+        const visible = proto.models.filter((m) => {
+          const matchesQ = !q || m.model_id.toLowerCase().includes(q) || m.name.toLowerCase().includes(q);
+          const matchesType = !proto.type || m.type === proto.type;
+          const matchesStatus = !proto.status || (proto.status === "on" ? m.enabled : !m.enabled);
+          return matchesQ && matchesType && matchesStatus;
+        });
+        if (visible.length === 0) {
+          return `<div class="empty">没有匹配的模型。放宽筛选条件再试。</div>`;
+        }
+        const rows = visible
+          .map((m) => {
+            const caps = m.caps.length
+              ? m.caps.map((c) => `<span class="badge">${esc(c)}</span>`).join("")
+              : `<span class="badge unknown">未知</span>`;
+            const isChat = m.type === "chat";
+            return `
+              <tr>
+                <td>
+                  <div style="font-weight: 500">${esc(m.name)}</div>
+                  <div class="mono muted" style="font-size: 11.5px">${esc(m.model_id)}</div>
+                </td>
+                <td><span class="tag ${m.type === "chat" ? "t-info" : "t-mute"}">${esc(m.type)}</span></td>
+                <td><div class="row wrapflex">${caps}</div></td>
+                <td class="mono">${esc(m.context || "未知")}</td>
+                <td>
+                  <div class="row">
+                    <button class="switch" role="switch" aria-checked="${m.enabled}" onclick="toggleModel(${m.id})"></button>
+                    <span class="${m.enabled ? "t-ok" : "t-mute"}" style="font-size: 11.5px">${m.enabled ? "已开放" : "已停用"}</span>
+                  </div>
+                  ${!proto.provider.enabled ? `<div class="tag t-warn" style="margin-top: 4px">供应商已停用</div>` : ""}
+                </td>
+                <td>
+                  <button class="btn btn-xs btn-outline" ${isChat ? "" : "disabled title=\"该类型暂不支持对话测试\""} onclick="testModel(${m.id})">测试</button>
+                </td>
+              </tr>
+            `;
+          })
+          .join("");
+        return `
+          <div class="cmp-wrap">
+            <table class="proto-table">
+              <thead><tr><th>模型</th><th>类型</th><th>能力</th><th>上下文</th><th>开放状态</th><th>操作</th></tr></thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>
+          <div class="muted" style="font-size: 12px; margin-top: 8px">
+            共 ${visible.length} 条；模型开关是乐观更新，失败会回滚（原型里不真实请求）。
+          </div>
+        `;
+      }
+
+      function userPickerHTML() {
+        const enabledChat = proto.models.filter((m) => m.enabled && m.type === "chat");
+        const available = proto.provider.enabled && enabledChat.length > 0;
+        let body = "";
+        if (!proto.provider.enabled) {
+          body = `<div class="banner warn" style="margin-top: 10px"><i data-lucide="triangle-alert"></i><div>供应商已停用，用户端没有可用模型。</div></div>`;
+        } else if (enabledChat.length === 0) {
+          body = `<div class="banner warn" style="margin-top: 10px"><i data-lucide="triangle-alert"></i><div>管理员尚未开放任何文本模型。</div></div>`;
+        } else {
+          body = enabledChat
+            .map(
+              (m) => `
+              <div class="prov-card" style="margin-top: 8px">
+                <div class="row" style="justify-content: space-between">
+                  <div><b>${esc(m.name)}</b><div class="muted" style="font-size: 11.5px">OpenAI 兼容 · chat · ${esc(m.context)}</div></div>
+                  <span class="badge on">可选</span>
+                </div>
+                <div class="row wrapflex" style="margin-top: 5px">${m.caps.map((c) => `<span class="badge">${esc(c)}</span>`).join("") || `<span class="badge unknown">未知</span>`}</div>
+              </div>`,
+            )
+            .join("");
+        }
+        return `
+          <div class="cat-tabs" style="margin-top: 8px">
+            <button class="cat active">文本</button>
+            <button class="cat" disabled title="暂无该领域功能">图像</button>
+            <button class="cat" disabled title="暂无该领域功能">音频</button>
+            <button class="cat" disabled title="暂无该领域功能">视频</button>
+          </div>
+          ${body}
+          <p class="muted" style="font-size: 11.5px; margin-top: 8px">
+            用户选择一次即保存；偏好失效时提示重选，不自动切换。嵌入模型不出现在这里。
+          </p>
+          <div class="row" style="margin-top: 8px"><span class="tag ${available ? "t-ok" : "t-bad"}">${available ? "用户端可用" : "用户端空状态"}</span></div>
+        `;
+      }
+
+      function protoSearch(value) {
+        proto.query = value;
+        const area = $("#modelArea");
+        if (area) area.innerHTML = modelAreaHTML();
+      }
+
+      function protoType(value) {
+        proto.type = value;
+        const area = $("#modelArea");
+        if (area) area.innerHTML = modelAreaHTML();
+      }
+
+      function protoStatus(value) {
+        proto.status = value;
+        const area = $("#modelArea");
+        if (area) area.innerHTML = modelAreaHTML();
+      }
+
+      function openDetail() { proto.view = "detail"; renderProto(); }
+      function backToList() { proto.view = "list"; renderProto(); }
+      function setDetailTab(tab) { proto.detailTab = tab; renderProto(); }
+
+      function toggleProvider() {
+        proto.provider.enabled = !proto.provider.enabled;
+        toast(proto.provider.enabled ? "供应商已启用" : "供应商已停用；模型开关保留", proto.provider.enabled ? "ok" : "warn");
+        renderProto();
+      }
+
+      function toggleModel(id) {
+        const model = proto.models.find((m) => m.id === id);
+        if (!model) return;
+        model.enabled = !model.enabled;
+        toast(`${model.name} ${model.enabled ? "已开放" : "已停用"}`, model.enabled ? "ok" : "warn");
+        renderProto();
+      }
+
+      function testModel(id) {
+        const model = proto.models.find((m) => m.id === id);
+        if (!model) return;
+        if (model.type !== "chat") {
+          toast("该类型暂不支持对话测试", "warn");
+          return;
+        }
+        toast(`测试 ${model.name}：对话成功，工具调用成功（示意）`);
+      }
+
+      let syncTimer;
+      function syncModels() {
+        if (proto.syncing) return;
+        proto.view = "detail";
+        proto.syncing = true;
+        proto.error = "";
+        renderProto();
+        clearTimeout(syncTimer);
+        syncTimer = setTimeout(() => {
+          proto.syncing = false;
+          proto.synced = true;
+          proto.provider.lastSync = "2026-12-09 10:20";
+          if (!proto.models.some((m) => m.model_id === "gpt-4o-mini")) {
+            proto.models.push({
+              id: 4,
+              model_id: "gpt-4o-mini",
+              name: "GPT-4o mini",
+              type: "chat",
+              caps: ["tools", "streaming"],
+              context: "128K",
+              enabled: false,
+            });
+          }
+          toast("同步完成：新增 1（默认停用）、更新 2、删除 0（示意）");
+          renderProto();
+        }, 900);
+      }
+
+      function failSync() {
+        clearTimeout(syncTimer);
+        proto.view = "detail";
+        proto.syncing = false;
+        proto.error = "API Key 无效或供应商拒绝访问（示意）";
+        toast("同步失败，旧数据保留", "bad");
+        renderProto();
+      }
+
+      /* 初始化 */
+      icons();
+      renderDemo();
+      renderProto();
+    </script>
+  </body>
+</html>

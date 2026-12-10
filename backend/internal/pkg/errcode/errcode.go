@@ -106,20 +106,26 @@ func From(err error) *Error {
 	return ErrInternal.WithCause(err)
 }
 
-// LLM 供应商错误码（3xxxx）。已发布的数值不改（A9）。
+// 模型供应商错误码（3xxxx）。已发布的数值不改（A9）。
 var (
-	// ErrLLMNotConfigured 表示没有可用的 LLM 供应商配置。
-	ErrLLMNotConfigured = New(30001, "LLM 尚未配置", http.StatusInternalServerError)
+	// ErrLLMNotConfigured 表示没有可用的 模型供应商配置。
+	ErrLLMNotConfigured = New(30001, "模型供应商尚未配置", http.StatusInternalServerError)
 	// ErrLLMAuth 表示供应商拒绝了 API Key。
-	ErrLLMAuth = New(30002, "LLM 供应商鉴权失败", http.StatusServiceUnavailable)
+	ErrLLMAuth = New(30002, "模型供应商鉴权失败", http.StatusServiceUnavailable)
 	// ErrLLMRateLimited 表示供应商限流。
-	ErrLLMRateLimited = New(30003, "LLM 供应商请求过于频繁", http.StatusServiceUnavailable)
+	ErrLLMRateLimited = New(30003, "模型供应商请求过于频繁", http.StatusServiceUnavailable)
 	// ErrLLMTimeout 表示供应商超时。
-	ErrLLMTimeout = New(30004, "LLM 供应商响应超时", http.StatusServiceUnavailable)
+	ErrLLMTimeout = New(30004, "模型供应商响应超时", http.StatusServiceUnavailable)
 	// ErrLLMBadResponse 表示供应商返回无法解析的响应。
-	ErrLLMBadResponse = New(30005, "LLM 供应商返回了无法解析的响应", http.StatusBadGateway)
+	ErrLLMBadResponse = New(30005, "模型供应商返回了无法解析的响应", http.StatusBadGateway)
 	// ErrLLMBudgetExceeded 表示用户预算已用完。
 	ErrLLMBudgetExceeded = New(30006, "LLM 使用额度已用完", http.StatusTooManyRequests)
 	// ErrLLMUnavailable 表示供应商暂时不可用（5xx/网络错误）。
-	ErrLLMUnavailable = New(30007, "LLM 供应商暂时不可用", http.StatusServiceUnavailable)
+	ErrLLMUnavailable = New(30007, "模型供应商暂时不可用", http.StatusServiceUnavailable)
+	// ErrProviderModelUnavailable 表示模型已停用、已下架或所属供应商已停用。
+	ErrProviderModelUnavailable = New(30008, "模型不可用或已停用", http.StatusConflict)
+	// ErrNoModel 表示当前没有可用的模型。
+	ErrNoModel = New(30009, "没有可用的模型", http.StatusConflict)
+	// ErrProviderModelNotSelected 表示用户尚未选择模型。
+	ErrProviderModelNotSelected = New(30010, "尚未选择模型", http.StatusConflict)
 )

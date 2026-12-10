@@ -1,4 +1,4 @@
-// Package llm 定义 LLM 供应商的传输契约与 OpenAI / Anthropic 两种协议实现。
+// Package llm 定义 LLM 调用的传输契约与 OpenAI / Anthropic 两种协议实现。
 //
 // Provider 只负责一次模型调用的 HTTP 传输、错误翻译与 usage 统计；
 // prompt 拼装、工具执行、会话存储与预算扣减都在上层编排。
@@ -128,11 +128,39 @@ type Delta struct {
 }
 
 // ModelInfo 是供应商返回的模型。
+//
+// 除 ID / Name 外的字段都是可选：供应商返回了就带上，没有就留零值，
+// 由服务层的目录与规则补全。能力用 *bool 表达三态：nil 未知、true/false 为显式声明。
 type ModelInfo struct {
 	// ID 是调用时使用的模型 ID。
 	ID string `json:"id"`
 	// Name 是展示名，缺省时等于 ID。
 	Name string `json:"name"`
+	// Type 是供应商声明的模型类型，例如 language / embedding / rerank。
+	Type string `json:"type,omitempty"`
+	// Capabilities 是供应商显式声明的能力，键与 model.Capability* 对齐；
+	// 未出现的键表示供应商没说，不能当成不支持。
+	Capabilities map[string]*bool `json:"capabilities,omitempty"`
+	// InputModalities / OutputModalities 是输入、输出模态。
+	InputModalities  []string `json:"input_modalities,omitempty"`
+	OutputModalities []string `json:"output_modalities,omitempty"`
+	// ContextWindow 是上下文窗口 token 数。
+	ContextWindow int `json:"context_window,omitempty"`
+	// MaxInputTokens 是最大输入 token 数；与总窗口不是一回事。
+	MaxInputTokens int `json:"max_input_tokens,omitempty"`
+	// MaxOutputTokens 是最大输出 token 数。
+	MaxOutputTokens int `json:"max_output_tokens,omitempty"`
+	// Line 是供应商声明的产品线，例如 opus / sonnet；用于识别变体。
+	Line string `json:"line,omitempty"`
+	// Status 是生命周期：active / deprecated / retired。
+	Status string `json:"status,omitempty"`
+	// ReleasedAt 是发布日期，保留供应商原始格式。
+	ReleasedAt string `json:"released_at,omitempty"`
+	// SuccessorModel 是供应商或目录建议的替代模型。
+	SuccessorModel string `json:"successor_model,omitempty"`
+	// InputPricePerMTok / OutputPricePerMTok 是每百万 token 价格。
+	InputPricePerMTok  *float64 `json:"input_price_per_mtok,omitempty"`
+	OutputPricePerMTok *float64 `json:"output_price_per_mtok,omitempty"`
 }
 
 // New 按协议构造 Provider。

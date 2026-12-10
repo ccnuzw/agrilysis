@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"sort"
 	"strings"
+	"time"
 )
 
 // openAIProvider 实现 OpenAI Chat Completions 兼容协议。
@@ -128,10 +129,24 @@ func orderedToolCalls(toolByIndex map[int]*ToolCall) []ToolCall {
 }
 
 // ListModels 拉取模型列表。
+//
+// OpenAI 官方的 `/models` 只返回 id / created / owned_by / shutdown_date，
+// 这里同时容忍兼容网关返回的能力与上下文扩展字段。
 func (p *openAIProvider) ListModels(ctx context.Context) ([]ModelInfo, error) {
 	var raw struct {
 		Data []struct {
-			ID string `json:"id"`
+			ID               string          `json:"id"`
+			Type             string          `json:"type"`
+			Created          int64           `json:"created"`
+			ShutdownDate     string          `json:"shutdown_date"`
+			Capabilities     map[string]bool `json:"capabilities"`
+			ContextWindow    int             `json:"context_window"`
+			MaxInputTokens   int             `json:"max_input_tokens"`
+			MaxOutputTokens  int             `json:"max_output_tokens"`
+			InputModalities  []string        `json:"input_modalities"`
+			OutputModalities []string        `json:"output_modalities"`
+			InputPrice       *float64        `json:"input_price_per_mtok"`
+			OutputPrice      *float64        `json:"output_price_per_mtok"`
 		} `json:"data"`
 	}
 	err := doJSON(ctx, p.client, http.MethodGet, joinURL(p.cfg.BaseURL, "models"),
@@ -144,9 +159,51 @@ func (p *openAIProvider) ListModels(ctx context.Context) ([]ModelInfo, error) {
 		if item.ID == "" {
 			continue
 		}
-		models = append(models, ModelInfo{ID: item.ID, Name: item.ID})
+		models = append(models, ModelInfo{
+			ID:                 item.ID,
+			Name:               item.ID,
+			Type:               item.Type,
+			Capabilities:       declaredCapabilities(item.Capabilities),
+			InputModalities:    item.InputModalities,
+			OutputModalities:   item.OutputModalities,
+			ContextWindow:      item.ContextWindow,
+			MaxInputTokens:     item.MaxInputTokens,
+			MaxOutputTokens:    item.MaxOutputTokens,
+			Status:             shutdownStatus(item.ShutdownDate),
+			ReleasedAt:         unixTime(item.Created),
+			InputPricePerMTok:  item.InputPrice,
+			OutputPricePerMTok: item.OutputPrice,
+		})
 	}
 	return models, nil
+}
+
+// declaredCapabilities 把网关声明的无指针能力表转成三态表。
+func declaredCapabilities(source map[string]bool) map[string]*bool {
+	if len(source) == 0 {
+		return nil
+	}
+	states := make(map[string]*bool, len(source))
+	for key, value := range source {
+		states[key] = new(value)
+	}
+	return states
+}
+
+// shutdownStatus 把下线日期映射成生命周期状态。
+func shutdownStatus(date string) string {
+	if strings.TrimSpace(date) == "" {
+		return ""
+	}
+	return "deprecated"
+}
+
+// unixTime 把秒级时间戳转成 RFC3339；0 表示未返回。
+func unixTime(seconds int64) string {
+	if seconds <= 0 {
+		return ""
+	}
+	return time.Unix(seconds, 0).UTC().Format(time.RFC3339)
 }
 
 // request 把统一请求转成 OpenAI 请求体。

@@ -1,7 +1,14 @@
 import { describe, expect, it } from "bun:test";
 
 import { mapAdminUser, roleLabel } from "@/api/admin-users";
-import { mapProvider, mapTestResult } from "@/api/llm-providers";
+import {
+  mapModel,
+  mapProvider,
+  mapSyncResult,
+  mapTestResult,
+  toModelType,
+} from "@/api/model-providers";
+import { mapAvailableModel, mapPreference } from "@/api/model-preference";
 import { mapAuthUser } from "@/api/auth";
 
 describe("roleLabel", () => {
@@ -48,22 +55,115 @@ describe("mapAdminUser", () => {
 });
 
 describe("mapProvider", () => {
-  it("协议默认 openai，保留密钥状态", () => {
+  it("协议默认 openai，保留密钥与模型计数", () => {
     const provider = mapProvider({
       id: 1,
       name: "OpenAI",
       protocol: "anthropic",
       base_url: "https://api.anthropic.com",
-      default_model: "claude",
       enabled: true,
       has_api_key: true,
+      model_count: 3,
+      enabled_model_count: 1,
     });
     expect(provider.protocol).toBe("anthropic");
     expect(provider.has_api_key).toBe(true);
+    expect(provider.model_count).toBe(3);
+    expect(provider.enabled_model_count).toBe(1);
   });
 
   it("未知协议按 openai 兜底", () => {
     expect(mapProvider({ protocol: "gemini" }).protocol).toBe("openai");
+  });
+});
+
+describe("mapModel", () => {
+  it("能力三态保留 null 为未知", () => {
+    const model = mapModel({
+      id: 5,
+      provider_id: 1,
+      model_id: "gpt-4o",
+      display_name: "GPT-4o",
+      model_type: "chat",
+      supports_vision: true,
+      supports_tools: null,
+      supports_reasoning: false,
+      context_window: 128000,
+      enabled: true,
+    });
+    expect(model.model_type).toBe("chat");
+    expect(model.capabilities.vision).toBe(true);
+    expect(model.capabilities.tools).toBeNull();
+    expect(model.capabilities.reasoning).toBe(false);
+    expect(model.context_window).toBe(128000);
+  });
+
+  it("保留能力证据与三类上限", () => {
+    const model = mapModel({
+      model_id: "gpt-6.2-astra",
+      context_window: 1050000,
+      max_input_tokens: 922000,
+      max_output_tokens: 128000,
+      capability_facts: { vision: { value: true, source: "curated", confidence: "exact" } },
+      status: "deprecated",
+      successor_model: "gpt-6.2-sol",
+    });
+    expect(model.max_input_tokens).toBe(922000);
+    expect(model.capability_facts?.vision?.source).toBe("curated");
+    expect(model.status).toBe("deprecated");
+    expect(model.successor_model).toBe("gpt-6.2-sol");
+  });
+
+  it("未知类型与字段兜底", () => {
+    const model = mapModel({ model_type: "something", model_id: "m1" });
+    expect(model.model_type).toBe("unknown");
+    expect(model.display_name).toBe("m1");
+    expect(toModelType("embedding")).toBe("embedding");
+  });
+});
+
+describe("mapSyncResult", () => {
+  it("保留新增、更新、删除与未知能力计数", () => {
+    const result = mapSyncResult({ added: 2, updated: 1, deleted: 3, unknown_capability: 1 });
+    expect(result.added).toBe(2);
+    expect(result.deleted).toBe(3);
+    expect(result.unknown_capability).toBe(1);
+  });
+});
+
+describe("mapPreference", () => {
+  it("保留失效原因与分类", () => {
+    const pref = mapPreference({
+      category: "image",
+      provider_id: 2,
+      model_id: "img-1",
+      valid: false,
+      reason: "模型已停用",
+    });
+    expect(pref.category).toBe("image");
+    expect(pref.valid).toBe(false);
+    expect(pref.reason).toBe("模型已停用");
+  });
+
+  it("未知分类按文本兜底", () => {
+    expect(mapPreference({ category: "audio-x" }).category).toBe("text");
+  });
+});
+
+describe("mapAvailableModel", () => {
+  it("保留供应商、能力与上下文", () => {
+    const model = mapAvailableModel({
+      provider_id: 1,
+      provider_name: "OpenAI",
+      model_id: "gpt-4o",
+      display_name: "GPT-4o",
+      model_type: "chat",
+      supports_vision: true,
+      context_window: 128000,
+    });
+    expect(model.provider_name).toBe("OpenAI");
+    expect(model.capabilities.vision).toBe(true);
+    expect(model.context_window).toBe(128000);
   });
 });
 

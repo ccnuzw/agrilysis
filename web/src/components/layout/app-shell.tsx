@@ -29,7 +29,7 @@ const NAV = [
 /** 只有管理员与超级管理员可见的导航。 */
 const ADMIN_NAV = [
   { to: "/admin/users", label: "用户管理", hint: "角色、状态与密码", icon: UsersIcon },
-  { to: "/admin/llm", label: "LLM 供应商", hint: "模型、连通性与工具调用", icon: BotIcon },
+  { to: "/admin/models", label: "模型管理", hint: "供应商、模型与开放状态", icon: BotIcon },
 ] as const;
 
 /**
@@ -43,7 +43,9 @@ export function AppShell() {
   const role = useAuthStore((state) => state.user?.role);
   const showAdmin = role === "admin" || role === "super_admin";
   const navItems = showAdmin ? [...NAV, ...ADMIN_NAV] : NAV;
-  const current = navItems.find((item) => item.to === pathname) ?? navItems[0];
+  const current =
+    navItems.find((item) => pathname === item.to || pathname.startsWith(`${item.to}/`)) ??
+    navItems[0];
 
   return (
     <div className="min-h-dvh bg-background md:flex">

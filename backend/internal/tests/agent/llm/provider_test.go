@@ -260,3 +260,118 @@ func TestListModels(t *testing.T) {
 		t.Errorf("模型列表不对: %+v", models)
 	}
 }
+
+func TestAnthropicListModelsParsesCapabilities(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/models" {
+			t.Errorf("路径不对: %s", r.URL.Path)
+		}
+		if r.Header.Get("anthropic-version") == "" {
+			t.Error("缺少 anthropic-version 头")
+		}
+		_, _ = w.Write([]byte(`{"data":[{
+			"type":"model",
+			"id":"claude-opus-5-5",
+			"display_name":"Claude Opus 5.5",
+			"created_at":"2026-09-22T00:00:00Z",
+			"lifecycle":"active",
+			"line":"opus",
+			"max_input_tokens":922000,
+			"max_tokens":128000,
+			"capabilities":{
+				"image_input":{"supported":true},
+				"pdf_input":{"supported":true},
+				"structured_outputs":{"supported":true},
+				"thinking":{"supported":true,"types":{"enabled":{"supported":true}}},
+				"server_tools":{"supported":true,"web_search":{"supported":true},"code_execution":{"supported":false}}
+			}
+		}],"has_more":false,"last_id":"claude-opus-5-5"}`))
+	}))
+	defer server.Close()
+
+	models, err := newProvider(t, llm.ProtocolAnthropic, server.URL).ListModels(context.Background())
+	if err != nil {
+		t.Fatalf("拉模型失败: %v", err)
+	}
+	if len(models) != 1 {
+		t.Fatalf("模型数量不对: %d", len(models))
+	}
+	info := models[0]
+	if info.Name != "Claude Opus 5.5" || info.Line != "opus" || info.Status != "active" {
+		t.Errorf("基础元数据不对: %+v", info)
+	}
+	if info.MaxInputTokens != 922000 || info.MaxOutputTokens != 128000 {
+		t.Errorf("上限不对: input=%d output=%d", info.MaxInputTokens, info.MaxOutputTokens)
+	}
+	assertCapability(t, info, "vision", true)
+	assertCapability(t, info, "json_mode", true)
+	assertCapability(t, info, "reasoning", true)
+	assertCapability(t, info, "file_input", true)
+	assertCapability(t, info, "web_search", true)
+	assertCapability(t, info, "code_execution", false)
+}
+
+func TestOpenAIListModelsReadsLifecycle(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"object":"list","data":[
+			{"id":"gpt-4o","object":"model","created":1715367049,"owned_by":"openai","shutdown_date":null},
+			{"id":"gpt-5-pro","object":"model","created":1740000000,"owned_by":"openai","shutdown_date":"2026-12-11"}
+		]}`))
+	}))
+	defer server.Close()
+
+	models, err := newProvider(t, llm.ProtocolOpenAI, server.URL).ListModels(context.Background())
+	if err != nil {
+		t.Fatalf("拉模型失败: %v", err)
+	}
+	if len(models) != 2 {
+		t.Fatalf("模型数量不对: %d", len(models))
+	}
+	if models[0].Status != "" || models[0].ReleasedAt == "" {
+		t.Errorf("未下线模型状态应为空且带发布时间: %+v", models[0])
+	}
+	if models[1].Status != "deprecated" {
+		t.Errorf("带下线日期的模型应标 deprecated，实际 %q", models[1].Status)
+	}
+	if models[0].Capabilities != nil {
+		t.Errorf("OpenAI 未声明能力时必须是空表，不能伪造: %+v", models[0].Capabilities)
+	}
+}
+
+// assertCapability 断言供应商声明的三态能力。
+func assertCapability(t *testing.T, info llm.ModelInfo, key string, want bool) {
+	t.Helper()
+	value, ok := info.Capabilities[key]
+	if !ok || value == nil {
+		t.Fatalf("能力 %s 缺失", key)
+	}
+	if *value != want {
+		t.Errorf("能力 %s 应为 %v，实际 %v", key, want, *value)
+	}
+}
+
+func TestParseModelRef(t *testing.T) {
+	cases := []struct {
+		id      string
+		family  string
+		major   int
+		minor   int
+		variant string
+	}{
+		{"gpt-6", "gpt", 6, 0, ""},
+		{"gpt-6.2-astra", "gpt", 6, 2, "astra"},
+		{"gpt-4o", "gpt", 4, 0, "o"},
+		{"claude-3-5-sonnet-20241022", "claude", 3, 5, "sonnet"},
+		{"claude-opus-5-5", "claude", 5, 5, "opus"},
+		{"qwen2.5-vl-72b", "qwen", 2, 5, "vl-72b"},
+		{"o3", "o", 3, 0, ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.id, func(t *testing.T) {
+			ref := llm.ParseModelRef(tc.id)
+			if ref.Family != tc.family || ref.Version[0] != tc.major || ref.Version[1] != tc.minor {
+				t.Errorf("解析 %s 得到 %+v", tc.id, ref)
+			}
+		})
+	}
+}
