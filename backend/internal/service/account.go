@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -16,12 +17,12 @@ import (
 type AccountRepository interface {
 	// GetByID 按主键查用户，不存在返回 model.ErrNotFound。
 	GetByID(ctx context.Context, id uint64) (*model.User, error)
-	// UpdateProfile 更新昵称。
-	UpdateProfile(ctx context.Context, id uint64, nickname string) error
-	// UpdatePassword 写入新密码哈希并递增令牌版本。
-	UpdatePassword(ctx context.Context, id uint64, hash string, at time.Time) error
+	// UpdateProfile 更新昵称与邮箱，邮箱冲突返回 model.ErrEmailTaken。
+	UpdateProfile(ctx context.Context, id uint64, nickname, email string) error
+	// UpdatePassword 写入新密码哈希、递增令牌版本，并设置是否仍需改密。
+	UpdatePassword(ctx context.Context, id uint64, hash string, at time.Time, mustChange bool, audit *model.UserAuditLog) error
 	// IncrementTokenVersion 递增令牌版本，吊销全部旧令牌。
-	IncrementTokenVersion(ctx context.Context, id uint64) error
+	IncrementTokenVersion(ctx context.Context, id uint64, audit *model.UserAuditLog) error
 }
 
 // AccountService 负责登录用户对自己的资料、密码与令牌操作。
@@ -35,21 +36,37 @@ func NewAccountService(users AccountRepository, opts AuthOptions) *AccountServic
 	return &AccountService{users: users, opts: opts}
 }
 
-// UpdateProfile 修改当前用户的昵称并返回最新资料。
-func (s *AccountService) UpdateProfile(ctx context.Context, userID uint64, nickname string) (*model.User, error) {
+// UpdateProfile 修改当前用户的昵称与邮箱并返回最新资料。
+func (s *AccountService) UpdateProfile(ctx context.Context, userID uint64, nickname, email string) (*model.User, error) {
 	nick, err := normalizeNickname(nickname)
 	if err != nil {
 		return nil, err
 	}
+	mail, err := normalizeEmail(email)
+	if err != nil {
+		return nil, err
+	}
 	// 1. 先确认用户存在，避免对不存在的 ID 做一次无意义更新。
-	if _, err := s.users.GetByID(ctx, userID); err != nil {
+	u, err := s.users.GetByID(ctx, userID)
+	if err != nil {
 		return nil, err
 	}
 	// 2. 落库后重新读取，保证返回值与库一致。
-	if err := s.users.UpdateProfile(ctx, userID, nick); err != nil {
+	if err := s.users.UpdateProfile(ctx, userID, nick, mail); err != nil {
+		if errors.Is(err, model.ErrEmailTaken) {
+			return nil, errcode.ErrEmailTaken
+		}
 		return nil, err
 	}
-	return s.users.GetByID(ctx, userID)
+	updated, err := s.users.GetByID(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	// 3. 保留最后登录时间等只读字段，避免调用方拿到零值。
+	if updated.LastLoginAt == nil {
+		updated.LastLoginAt = u.LastLoginAt
+	}
+	return updated, nil
 }
 
 // ChangePassword 校验原密码后修改密码，并返回使用新令牌版本签发的令牌。
@@ -73,8 +90,16 @@ func (s *AccountService) ChangePassword(ctx context.Context, userID uint64, oldP
 	if err != nil {
 		return nil, fmt.Errorf("生成密码哈希失败: %w", err)
 	}
-	// 3. 更新哈希时递增令牌版本，旧令牌立刻失效；再读一次拿到新版本签发新令牌。
-	if err := s.users.UpdatePassword(ctx, userID, string(hash), time.Now()); err != nil {
+	// 3. 更新哈希时清除首登改密标记并递增令牌版本；审计与更新同事务。
+	audit := &model.UserAuditLog{
+		ActorID:        u.ID,
+		ActorName:      u.Username,
+		TargetUserID:   u.ID,
+		TargetUsername: u.Username,
+		Action:         model.AuditUserPasswordChange,
+		Detail:         auditDetail(map[string]any{"self": true}),
+	}
+	if err := s.users.UpdatePassword(ctx, userID, string(hash), time.Now(), false, audit); err != nil {
 		return nil, err
 	}
 	updated, err := s.users.GetByID(ctx, userID)
@@ -87,7 +112,7 @@ func (s *AccountService) ChangePassword(ctx context.Context, userID uint64, oldP
 // LogoutAll 吊销当前用户的全部令牌。
 func (s *AccountService) LogoutAll(ctx context.Context, userID uint64) error {
 	// 1. 递增版本即可：鉴权中间件每个请求都会比对 token_version。
-	return s.users.IncrementTokenVersion(ctx, userID)
+	return s.users.IncrementTokenVersion(ctx, userID, nil)
 }
 
 // normalizeNickname 去掉首尾空白并校验长度。

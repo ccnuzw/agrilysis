@@ -14,4 +14,6 @@ var (
 	ErrNotFound = errors.New("记录不存在")
 	// ErrConflict 表示唯一约束冲突或乐观锁版本不一致。
 	ErrConflict = errors.New("记录冲突")
+	// ErrEmailTaken 表示邮箱已被其他账号使用。
+	ErrEmailTaken = errors.New("邮箱已被使用")
 )

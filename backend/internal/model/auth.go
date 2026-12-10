@@ -7,6 +7,8 @@ package model
 type RegisterReq struct {
 	// Username 是登录名，3-32 位小写字母、数字或下划线。
 	Username string `json:"username" binding:"required" label:"用户名"`
+	// Email 是联系与识别用邮箱，必填；本期不做邮件验证。
+	Email string `json:"email" binding:"required" label:"邮箱"`
 	// Password 是明文密码，只在这次请求里存在，不落库、不记日志。
 	Password string `json:"password" binding:"required" label:"密码"`
 	// Nickname 是展示名，可以为空，空时前端回落到用户名。
@@ -25,6 +27,8 @@ type LoginReq struct {
 type UpdateProfileReq struct {
 	// Nickname 是新的展示名，最长 32 个字符。
 	Nickname string `json:"nickname" binding:"max=32" label:"昵称"`
+	// Email 是新的邮箱，必填；本期不做邮件验证。
+	Email string `json:"email" binding:"required" label:"邮箱"`
 }
 
 // ChangePasswordReq 是修改密码的请求。

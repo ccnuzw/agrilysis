@@ -27,7 +27,7 @@ func (h *AccountHandler) UpdateProfile(c *gin.Context) {
 		response.Fail(c, errcode.ErrBadRequest.WithMsg("昵称不能超过 32 个字符"))
 		return
 	}
-	user, err := h.svc.UpdateProfile(c.Request.Context(), c.GetUint64(reqctx.UserID), req.Nickname)
+	user, err := h.svc.UpdateProfile(c.Request.Context(), c.GetUint64(reqctx.UserID), req.Nickname, req.Email)
 	if err != nil {
 		response.Fail(c, err)
 		return

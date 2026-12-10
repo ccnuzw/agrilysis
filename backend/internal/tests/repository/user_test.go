@@ -35,7 +35,7 @@ func TestFirstUserBecomesSuperAdmin(t *testing.T) {
 	ctx := context.Background()
 
 	first := &model.User{Username: "first", PasswordHash: "hash", Status: model.UserStatusActive}
-	if err := repo.Create(ctx, first); err != nil {
+	if err := repo.Create(ctx, first, nil, true); err != nil {
 		t.Fatalf("创建首个用户失败: %v", err)
 	}
 	if first.Role != model.RoleSuperAdmin {
@@ -43,7 +43,7 @@ func TestFirstUserBecomesSuperAdmin(t *testing.T) {
 	}
 
 	second := &model.User{Username: "second", PasswordHash: "hash", Status: model.UserStatusActive}
-	if err := repo.Create(ctx, second); err != nil {
+	if err := repo.Create(ctx, second, nil, true); err != nil {
 		t.Fatalf("创建第二个用户失败: %v", err)
 	}
 	if second.Role != model.RoleUser {
@@ -56,10 +56,10 @@ func TestGetAuthStateAndRevoke(t *testing.T) {
 	ctx := context.Background()
 
 	u := &model.User{Username: "alice", PasswordHash: "hash", Status: model.UserStatusActive}
-	if err := repo.Create(ctx, u); err != nil {
+	if err := repo.Create(ctx, u, nil, true); err != nil {
 		t.Fatalf("创建用户失败: %v", err)
 	}
-	version, role, status, err := repo.GetAuthState(ctx, u.ID)
+	version, role, status, _, err := repo.GetAuthState(ctx, u.ID)
 	if err != nil {
 		t.Fatalf("读取鉴权状态失败: %v", err)
 	}
@@ -67,10 +67,10 @@ func TestGetAuthStateAndRevoke(t *testing.T) {
 		t.Fatalf("状态不对: version=%d role=%s status=%d", version, role, status)
 	}
 
-	if err := repo.IncrementTokenVersion(ctx, u.ID); err != nil {
+	if err := repo.IncrementTokenVersion(ctx, u.ID, nil); err != nil {
 		t.Fatalf("递增版本失败: %v", err)
 	}
-	version, _, _, err = repo.GetAuthState(ctx, u.ID)
+	version, _, _, _, err = repo.GetAuthState(ctx, u.ID)
 	if err != nil {
 		t.Fatalf("再次读取失败: %v", err)
 	}

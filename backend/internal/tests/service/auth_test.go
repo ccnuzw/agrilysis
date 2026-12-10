@@ -27,17 +27,29 @@ func newFakeRepo() *fakeUserRepo {
 	return &fakeUserRepo{users: map[string]*model.User{}}
 }
 
-func (f *fakeUserRepo) Create(_ context.Context, u *model.User) error {
+func (f *fakeUserRepo) Create(_ context.Context, u *model.User, _ *model.UserAuditLog, allowBootstrap bool) error {
 	if f.createErr != nil {
 		return f.createErr
 	}
 	if _, ok := f.users[u.Username]; ok {
 		return model.ErrConflict
 	}
+	for _, item := range f.users {
+		if item.Email != "" && item.Email == u.Email {
+			return model.ErrEmailTaken
+		}
+	}
 	f.nextID++
 	u.ID = f.nextID
+	if allowBootstrap && len(f.users) == 0 {
+		u.Role = model.RoleSuperAdmin
+	}
 	f.users[u.Username] = u
 	return nil
+}
+
+func (f *fakeUserRepo) CountUsers(context.Context) (int64, error) {
+	return int64(len(f.users)), nil
 }
 
 func (f *fakeUserRepo) GetByUsername(_ context.Context, username string) (*model.User, error) {
@@ -62,8 +74,20 @@ func (f *fakeUserRepo) TouchLogin(_ context.Context, id uint64, _ time.Time) err
 	return nil
 }
 
+// fakeRegistrationSettings 是注册策略的内存实现，默认开放。
+type fakeRegistrationSettings struct {
+	mode string
+}
+
+func (f *fakeRegistrationSettings) GetRegistrationMode(context.Context) (string, error) {
+	if f.mode == "" {
+		return model.RegistrationOpen, nil
+	}
+	return f.mode, nil
+}
+
 func newAuthSvc(repo *fakeUserRepo) *service.AuthService {
-	return service.NewAuthService(repo, service.AuthOptions{
+	return service.NewAuthService(repo, &fakeRegistrationSettings{mode: model.RegistrationOpen}, service.AuthOptions{
 		Secret: testSecret,
 		TTL:    time.Hour,
 		Issuer: "agrilysis",
@@ -86,7 +110,7 @@ func TestRegisterIssuesUsableToken(t *testing.T) {
 	repo := newFakeRepo()
 	svc := newAuthSvc(repo)
 
-	result, err := svc.Register(context.Background(), "  Alice  ", "secret123", "小爱")
+	result, err := svc.Register(context.Background(), "  Alice  ", "alice@example.com", "secret123", "小爱")
 	if err != nil {
 		t.Fatalf("注册不该失败: %v", err)
 	}
@@ -114,10 +138,10 @@ func TestRegisterIssuesUsableToken(t *testing.T) {
 func TestRegisterRejectsDuplicate(t *testing.T) {
 	repo := newFakeRepo()
 	svc := newAuthSvc(repo)
-	if _, err := svc.Register(context.Background(), "bob", "secret123", ""); err != nil {
+	if _, err := svc.Register(context.Background(), "bob", "bob@example.com", "secret123", ""); err != nil {
 		t.Fatalf("首次注册不该失败: %v", err)
 	}
-	_, err := svc.Register(context.Background(), "bob", "secret123", "")
+	_, err := svc.Register(context.Background(), "bob", "bob@example.com", "secret123", "")
 	wantCode(t, err, errcode.ErrUsernameTaken.Code)
 }
 
@@ -137,7 +161,7 @@ func TestRegisterValidation(t *testing.T) {
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			_, err := svc.Register(context.Background(), tc.username, tc.password, "")
+			_, err := svc.Register(context.Background(), tc.username, tc.username+"@example.com", tc.password, "")
 			wantCode(t, err, tc.want)
 		})
 	}
@@ -146,7 +170,7 @@ func TestRegisterValidation(t *testing.T) {
 func TestLogin(t *testing.T) {
 	repo := newFakeRepo()
 	svc := newAuthSvc(repo)
-	if _, err := svc.Register(context.Background(), "carol", "secret123", ""); err != nil {
+	if _, err := svc.Register(context.Background(), "carol", "carol@example.com", "secret123", ""); err != nil {
 		t.Fatalf("准备数据失败: %v", err)
 	}
 
@@ -169,7 +193,7 @@ func TestLogin(t *testing.T) {
 func TestLoginDoesNotLeakAccountExistence(t *testing.T) {
 	repo := newFakeRepo()
 	svc := newAuthSvc(repo)
-	if _, err := svc.Register(context.Background(), "dave", "secret123", ""); err != nil {
+	if _, err := svc.Register(context.Background(), "dave", "dave@example.com", "secret123", ""); err != nil {
 		t.Fatalf("准备数据失败: %v", err)
 	}
 
@@ -182,7 +206,7 @@ func TestLoginDoesNotLeakAccountExistence(t *testing.T) {
 func TestLoginRejectsDisabledUser(t *testing.T) {
 	repo := newFakeRepo()
 	svc := newAuthSvc(repo)
-	result, err := svc.Register(context.Background(), "erin", "secret123", "")
+	result, err := svc.Register(context.Background(), "erin", "erin@example.com", "secret123", "")
 	if err != nil {
 		t.Fatalf("准备数据失败: %v", err)
 	}
@@ -198,7 +222,7 @@ func TestLoginRejectsDisabledUser(t *testing.T) {
 func TestProfile(t *testing.T) {
 	repo := newFakeRepo()
 	svc := newAuthSvc(repo)
-	created, err := svc.Register(context.Background(), "frank", "secret123", "")
+	created, err := svc.Register(context.Background(), "frank", "frank@example.com", "secret123", "")
 	if err != nil {
 		t.Fatalf("准备数据失败: %v", err)
 	}
@@ -214,4 +238,72 @@ func TestProfile(t *testing.T) {
 	// 令牌还“有效”，但指向的用户已经被删：按未登录处理
 	_, err = svc.Profile(context.Background(), 9999)
 	wantCode(t, err, errcode.ErrUnauthorized.Code)
+}
+
+func newAuthSvcWithMode(repo *fakeUserRepo, mode string) *service.AuthService {
+	return service.NewAuthService(repo, &fakeRegistrationSettings{mode: mode}, service.AuthOptions{
+		Secret: testSecret,
+		TTL:    time.Hour,
+		Issuer: "agrilysis",
+	})
+}
+
+func TestRegisterClosedPolicy(t *testing.T) {
+	repo := newFakeRepo()
+	repo.users["existing"] = &model.User{BaseModel: model.BaseModel{ID: 1}, Username: "existing", Email: "existing@example.com", Role: model.RoleUser, Status: model.UserStatusActive, TokenVersion: 1}
+	repo.nextID = 1
+	svc := newAuthSvcWithMode(repo, model.RegistrationClosed)
+	_, err := svc.Register(context.Background(), "newbie", "newbie@example.com", "secret123", "")
+	wantCode(t, err, errcode.ErrRegistrationClosed.Code)
+}
+
+func TestRegisterReviewCreatesPendingWithoutToken(t *testing.T) {
+	repo := newFakeRepo()
+	repo.users["existing"] = &model.User{BaseModel: model.BaseModel{ID: 1}, Username: "existing", Email: "existing@example.com", Role: model.RoleUser, Status: model.UserStatusActive, TokenVersion: 1}
+	repo.nextID = 1
+	svc := newAuthSvcWithMode(repo, model.RegistrationReview)
+	result, err := svc.Register(context.Background(), "pending", "pending@example.com", "secret123", "")
+	if err != nil {
+		t.Fatalf("注册失败: %v", err)
+	}
+	if !result.Pending || result.Token != "" {
+		t.Fatalf("review 模式应待审核且不发令牌: %+v", result)
+	}
+	if result.User.Status != model.UserStatusPending {
+		t.Errorf("状态应为待审核: %d", result.User.Status)
+	}
+	_, err = svc.Login(context.Background(), "pending", "secret123")
+	wantCode(t, err, errcode.ErrUserPending.Code)
+}
+
+func TestRegisterDuplicateEmail(t *testing.T) {
+	repo := newFakeRepo()
+	svc := newAuthSvc(repo)
+	if _, err := svc.Register(context.Background(), "alice", "same@example.com", "secret123", ""); err != nil {
+		t.Fatalf("首次注册失败: %v", err)
+	}
+	_, err := svc.Register(context.Background(), "bob", "same@example.com", "secret123", "")
+	wantCode(t, err, errcode.ErrEmailTaken.Code)
+}
+
+func TestRegisterRejectsBadEmail(t *testing.T) {
+	svc := newAuthSvc(newFakeRepo())
+	for _, email := range []string{"", "not-an-email", "a@b", "@example.com"} {
+		_, err := svc.Register(context.Background(), "alice", email, "secret123", "")
+		wantCode(t, err, errcode.ErrBadRequest.Code)
+	}
+}
+
+func TestRegisterBootstrapIgnoresClosedPolicy(t *testing.T) {
+	repo := newFakeRepo()
+	svc := newAuthSvcWithMode(repo, model.RegistrationClosed)
+	result, err := svc.Register(context.Background(), "first", "first@example.com", "secret123", "")
+	if err != nil {
+		t.Fatalf("空库首个注册应放行: %v", err)
+	}
+	if result.User.Role != model.RoleSuperAdmin {
+		t.Errorf("首个用户应为超管: %s", result.User.Role)
+	}
+	_, err = svc.Register(context.Background(), "second", "second@example.com", "secret123", "")
+	wantCode(t, err, errcode.ErrRegistrationClosed.Code)
 }

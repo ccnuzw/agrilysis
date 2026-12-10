@@ -31,14 +31,26 @@ func newMemoryUserRepo() *memoryUserRepo {
 	return &memoryUserRepo{byName: map[string]*model.User{}}
 }
 
-func (r *memoryUserRepo) Create(_ context.Context, u *model.User) error {
+func (r *memoryUserRepo) Create(_ context.Context, u *model.User, _ *model.UserAuditLog, allowBootstrap bool) error {
 	if _, ok := r.byName[u.Username]; ok {
 		return model.ErrConflict
 	}
+	for _, item := range r.byName {
+		if item.Email != "" && item.Email == u.Email {
+			return model.ErrEmailTaken
+		}
+	}
 	r.nextID++
 	u.ID = r.nextID
+	if allowBootstrap && len(r.byName) == 0 {
+		u.Role = model.RoleSuperAdmin
+	}
 	r.byName[u.Username] = u
 	return nil
+}
+
+func (r *memoryUserRepo) CountUsers(context.Context) (int64, error) {
+	return int64(len(r.byName)), nil
 }
 
 func (r *memoryUserRepo) GetByUsername(_ context.Context, username string) (*model.User, error) {
@@ -62,9 +74,19 @@ func (r *memoryUserRepo) TouchLogin(_ context.Context, _ uint64, _ time.Time) er
 	return nil
 }
 
+// memorySettings 是注册策略的内存实现，默认开放。
+type memorySettings struct{ mode string }
+
+func (m *memorySettings) GetRegistrationMode(context.Context) (string, error) {
+	if m.mode == "" {
+		return model.RegistrationOpen, nil
+	}
+	return m.mode, nil
+}
+
 // newAuthEngine 按 router 的真实挂载方式注册公开接口与鉴权分组。
 func newAuthEngine(repo *memoryUserRepo) *gin.Engine {
-	svc := service.NewAuthService(repo, service.AuthOptions{
+	svc := service.NewAuthService(repo, &memorySettings{mode: model.RegistrationOpen}, service.AuthOptions{
 		Secret: authTestSecret,
 		TTL:    time.Hour,
 		Issuer: "agrilysis",
@@ -108,7 +130,7 @@ func TestAuthRegisterSuccess(t *testing.T) {
 	engine := newAuthEngine(newMemoryUserRepo())
 
 	rec := doJSON(engine, http.MethodPost, "/api/v1/auth/register",
-		`{"username":" Alice ","password":"secret123","nickname":"小爱"}`, nil)
+		`{"username":" Alice ","email":"alice@example.com","password":"secret123","nickname":"小爱"}`, nil)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("期望 200，实际 %d：%s", rec.Code, rec.Body.String())
 	}
@@ -136,7 +158,7 @@ func TestAuthRegisterBadRequest(t *testing.T) {
 
 	cases := map[string]string{
 		"缺少用户名":   `{"password":"secret123"}`,
-		"缺少密码":    `{"username":"alice"}`,
+		"缺少密码":    `{"username":"alice","email":"alice@example.com"}`,
 		"不是 JSON": `not-json`,
 	}
 	for name, payload := range cases {
@@ -152,7 +174,7 @@ func TestAuthRegisterBadRequest(t *testing.T) {
 
 func TestAuthRegisterDuplicate(t *testing.T) {
 	engine := newAuthEngine(newMemoryUserRepo())
-	payload := `{"username":"bob","password":"secret123"}`
+	payload := `{"username":"bob","email":"bob@example.com","password":"secret123"}`
 
 	if rec := doJSON(engine, http.MethodPost, "/api/v1/auth/register", payload, nil); rec.Code != http.StatusOK {
 		t.Fatalf("首次注册应成功，实际 %d", rec.Code)
@@ -168,7 +190,7 @@ func TestAuthRegisterWeakPassword(t *testing.T) {
 	engine := newAuthEngine(newMemoryUserRepo())
 
 	rec := doJSON(engine, http.MethodPost, "/api/v1/auth/register",
-		`{"username":"carol","password":"short"}`, nil)
+		`{"username":"carol","email":"carol@example.com","password":"short"}`, nil)
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("弱密码应返回 400，实际 %d", rec.Code)
 	}
@@ -179,7 +201,7 @@ func TestAuthLoginSuccess(t *testing.T) {
 	repo := newMemoryUserRepo()
 	engine := newAuthEngine(repo)
 	if rec := doJSON(engine, http.MethodPost, "/api/v1/auth/register",
-		`{"username":"dave","password":"secret123"}`, nil); rec.Code != http.StatusOK {
+		`{"username":"dave","email":"dave@example.com","password":"secret123"}`, nil); rec.Code != http.StatusOK {
 		t.Fatalf("准备数据失败：%d", rec.Code)
 	}
 
@@ -200,7 +222,7 @@ func TestAuthLoginSuccess(t *testing.T) {
 func TestAuthLoginInvalidCredentials(t *testing.T) {
 	engine := newAuthEngine(newMemoryUserRepo())
 	if rec := doJSON(engine, http.MethodPost, "/api/v1/auth/register",
-		`{"username":"erin","password":"secret123"}`, nil); rec.Code != http.StatusOK {
+		`{"username":"erin","email":"erin@example.com","password":"secret123"}`, nil); rec.Code != http.StatusOK {
 		t.Fatalf("准备数据失败：%d", rec.Code)
 	}
 
@@ -216,13 +238,13 @@ func TestAuthLoginDisabledUser(t *testing.T) {
 	repo := newMemoryUserRepo()
 	engine := newAuthEngine(repo)
 	if rec := doJSON(engine, http.MethodPost, "/api/v1/auth/register",
-		`{"username":"frank","password":"secret123"}`, nil); rec.Code != http.StatusOK {
+		`{"username":"frank","email":"frank@example.com","password":"secret123"}`, nil); rec.Code != http.StatusOK {
 		t.Fatalf("准备数据失败：%d", rec.Code)
 	}
 	repo.byName["frank"].Status = model.UserStatusDisabled
 
 	rec := doJSON(engine, http.MethodPost, "/api/v1/auth/login",
-		`{"username":"frank","password":"secret123"}`, nil)
+		`{"username":"frank","email":"frank@example.com","password":"secret123"}`, nil)
 	if rec.Code != http.StatusForbidden {
 		t.Fatalf("停用账号应返回 403，实际 %d", rec.Code)
 	}
@@ -232,7 +254,7 @@ func TestAuthLoginDisabledUser(t *testing.T) {
 func TestAuthProfile(t *testing.T) {
 	engine := newAuthEngine(newMemoryUserRepo())
 	rec := doJSON(engine, http.MethodPost, "/api/v1/auth/register",
-		`{"username":"grace","password":"secret123","nickname":"Grace"}`, nil)
+		`{"username":"grace","email":"grace@example.com","password":"secret123","nickname":"Grace"}`, nil)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("准备数据失败：%d", rec.Code)
 	}

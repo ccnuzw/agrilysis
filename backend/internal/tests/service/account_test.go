@@ -28,27 +28,29 @@ func (f *fakeAccountRepo) GetByID(_ context.Context, id uint64) (*model.User, er
 	return u, nil
 }
 
-func (f *fakeAccountRepo) UpdateProfile(_ context.Context, id uint64, nickname string) error {
+func (f *fakeAccountRepo) UpdateProfile(_ context.Context, id uint64, nickname, email string) error {
 	u, ok := f.users[id]
 	if !ok {
 		return model.ErrNotFound
 	}
 	u.Nickname = nickname
+	u.Email = email
 	return nil
 }
 
-func (f *fakeAccountRepo) UpdatePassword(_ context.Context, id uint64, hash string, at time.Time) error {
+func (f *fakeAccountRepo) UpdatePassword(_ context.Context, id uint64, hash string, at time.Time, mustChange bool, _ *model.UserAuditLog) error {
 	u, ok := f.users[id]
 	if !ok {
 		return model.ErrNotFound
 	}
 	u.PasswordHash = hash
 	u.PasswordChangedAt = &at
+	u.MustChangePassword = mustChange
 	u.TokenVersion++
 	return nil
 }
 
-func (f *fakeAccountRepo) IncrementTokenVersion(_ context.Context, id uint64) error {
+func (f *fakeAccountRepo) IncrementTokenVersion(_ context.Context, id uint64, _ *model.UserAuditLog) error {
 	u, ok := f.users[id]
 	if !ok {
 		return model.ErrNotFound
@@ -85,7 +87,7 @@ func newAccountFixture(t *testing.T) (*fakeAccountRepo, *service.AccountService)
 
 func TestUpdateProfileTrimsAndRejectsLong(t *testing.T) {
 	repo, svc := newAccountFixture(t)
-	updated, err := svc.UpdateProfile(context.Background(), 1, "  新昵称  ")
+	updated, err := svc.UpdateProfile(context.Background(), 1, "  新昵称  ", "alice@example.com")
 	if err != nil {
 		t.Fatalf("改昵称失败: %v", err)
 	}
@@ -96,7 +98,7 @@ func TestUpdateProfileTrimsAndRejectsLong(t *testing.T) {
 		t.Error("昵称没有落库")
 	}
 
-	if _, err := svc.UpdateProfile(context.Background(), 1, strings32()); err == nil {
+	if _, err := svc.UpdateProfile(context.Background(), 1, strings32(), "alice@example.com"); err == nil {
 		t.Error("超长昵称应失败")
 	}
 }
