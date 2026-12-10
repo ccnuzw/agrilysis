@@ -8,6 +8,8 @@ const (
 	UserStatusActive int16 = 1
 	// UserStatusDisabled 表示账号被停用，登录会被拒绝。
 	UserStatusDisabled int16 = 0
+	// UserStatusPending 表示自助注册后等待管理员审核，审核通过前不能登录。
+	UserStatusPending int16 = 2
 )
 
 // 用户角色取值。
@@ -42,14 +44,20 @@ type User struct {
 	PasswordHash string `gorm:"size:255;comment:密码哈希（bcrypt）" json:"-"`
 	// Nickname 是展示名，可以为空，空时前端回落到用户名。
 	Nickname string `gorm:"size:64;comment:昵称" json:"nickname"`
-	// Status 是状态：1 正常，0 停用。
-	Status int16 `gorm:"default:1;comment:状态：1 正常，0 停用" json:"status"`
+	// Email 是联系与识别用邮箱，注册与管理员建号必填；非空时唯一。
+	//
+	// 本期不做邮件验证，只做格式与唯一性校验。
+	Email string `gorm:"size:254;comment:邮箱" json:"email"`
+	// Status 是状态：1 正常，0 停用，2 待审核。
+	Status int16 `gorm:"default:1;comment:状态：1 正常，0 停用，2 待审核" json:"status"`
 	// Role 是角色：super_admin / admin / user。
 	Role string `gorm:"size:16;default:user;comment:角色：super_admin / admin / user" json:"role"`
 	// TokenVersion 是令牌版本，改密码、停用与退出所有设备时递增；不对外返回。
 	TokenVersion int64 `gorm:"default:1;comment:令牌版本，用于吊销旧令牌" json:"-"`
-	// PasswordChangedAt 是最近一次修改密码时间；不对外返回。
-	PasswordChangedAt *time.Time `gorm:"comment:最近一次修改密码时间" json:"-"`
+	// PasswordChangedAt 是最近一次修改密码时间，供账号页展示。
+	PasswordChangedAt *time.Time `gorm:"comment:最近一次修改密码时间" json:"password_changed_at,omitempty"`
+	// MustChangePassword 为 true 时，鉴权中间件只放行查看资料、改密与退出所有设备。
+	MustChangePassword bool `gorm:"column:must_change_password;comment:是否必须先修改密码" json:"must_change_password"`
 	// LastLoginAt 是最后登录时间，登录成功后刷新。
 	LastLoginAt *time.Time `gorm:"comment:最后登录时间" json:"last_login_at,omitempty"`
 }

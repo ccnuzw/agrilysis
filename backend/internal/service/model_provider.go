@@ -20,6 +20,10 @@ type ModelProviderRepository interface {
 	Create(ctx context.Context, p *model.Provider) error
 	// List 返回全部配置。
 	List(ctx context.Context) ([]model.Provider, error)
+	// NextSortOrder 返回下一个展示顺序（当前最大值 + 1）。
+	NextSortOrder(ctx context.Context) (int, error)
+	// Reorder 按给定 ID 顺序重写展示顺序。
+	Reorder(ctx context.Context, ids []uint64) error
 	// GetByID 按主键查询配置。
 	GetByID(ctx context.Context, id uint64) (*model.Provider, error)
 	// Update 按字段更新配置。
@@ -125,6 +129,12 @@ func (s *ModelProviderService) Create(ctx context.Context, req model.CreateModel
 	if err := validateProvider(p, req.APIKey); err != nil {
 		return nil, err
 	}
+	// 新配置追加到列表末尾；并发新增可能拿到相同序号，读取时再按 ID 兜底。
+	sortOrder, err := s.providers.NextSortOrder(ctx)
+	if err != nil {
+		return nil, err
+	}
+	p.SortOrder = sortOrder
 	encrypted, err := secret.Encrypt(s.key, req.APIKey)
 	if err != nil {
 		return nil, errcode.ErrInternal.WithCause(err)
@@ -137,6 +147,7 @@ func (s *ModelProviderService) Create(ctx context.Context, req model.CreateModel
 		return nil, err
 	}
 	p.HasAPIKey = true
+	p.APIKeyMasked = secret.Mask(req.APIKey)
 	return p, nil
 }
 
@@ -202,6 +213,40 @@ func (s *ModelProviderService) Delete(ctx context.Context, id uint64) error {
 		return providerErr(err)
 	}
 	return s.providers.Delete(ctx, id)
+}
+
+// Reorder 按给定顺序重排供应商展示顺序。
+func (s *ModelProviderService) Reorder(ctx context.Context, ids []uint64) error {
+	// 1. 校验参数：空列表、零值与重复 ID 都是客户端错误。
+	if len(ids) == 0 {
+		return errcode.ErrBadRequest.WithMsg("排序列表不能为空")
+	}
+	seen := make(map[uint64]struct{}, len(ids))
+	for _, id := range ids {
+		if id == 0 {
+			return errcode.ErrBadRequest.WithMsg("供应商 ID 不合法")
+		}
+		if _, ok := seen[id]; ok {
+			return errcode.ErrBadRequest.WithMsg("排序列表存在重复 ID")
+		}
+		seen[id] = struct{}{}
+	}
+	// 2. 必须与库里现有配置完全一致：不一致说明列表已过期（别人刚新增/删除），
+	//    此时按旧列表写会把新配置挤到错误位置，所以直接让前端刷新。
+	current, err := s.providers.List(ctx)
+	if err != nil {
+		return err
+	}
+	if len(current) != len(ids) {
+		return errcode.ErrConflict.WithMsg("供应商列表已变化，请刷新后重试")
+	}
+	for i := range current {
+		if _, ok := seen[current[i].ID]; !ok {
+			return errcode.ErrConflict.WithMsg("供应商列表已变化，请刷新后重试")
+		}
+	}
+	// 3. 落库：按请求顺序写 1..n。
+	return s.providers.Reorder(ctx, ids)
 }
 
 // SyncModels 拉取供应商模型并严格对齐本地目录。
@@ -494,6 +539,14 @@ func (s *ModelProviderService) validatePreference(ctx context.Context, pref *mod
 // fillProviderStats 填充密钥状态与模型计数。
 func (s *ModelProviderService) fillProviderStats(ctx context.Context, p *model.Provider) error {
 	p.HasAPIKey = p.APIKeyEncrypted != ""
+	p.APIKeyMasked = ""
+	if p.HasAPIKey {
+		// 解密失败通常是密文损坏或主密钥被换：这里只影响回显，不让一条坏配置把整个列表打成 500。
+		// 脱敏为空时由界面回落到「已配置」，解密失败本身会在实际调用供应商时暴露出来。
+		if plain, err := secret.Decrypt(s.key, p.APIKeyEncrypted); err == nil {
+			p.APIKeyMasked = secret.Mask(plain)
+		}
+	}
 	total, enabled, err := s.models.CountByProvider(ctx, p.ID)
 	if err != nil {
 		return err

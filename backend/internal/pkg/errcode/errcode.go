@@ -89,6 +89,16 @@ var (
 	ErrInvalidRole = New(20007, "角色不合法", http.StatusBadRequest)
 	// ErrLastSuperAdmin 不能移除最后一个超级管理员。
 	ErrLastSuperAdmin = New(20008, "至少需要保留一个超级管理员", http.StatusConflict)
+	// ErrUserPending 账号等待管理员审核。
+	ErrUserPending = New(20009, "账号待审核，管理员通过后即可登录", http.StatusForbidden)
+	// ErrRegistrationClosed 自助注册未开放。
+	ErrRegistrationClosed = New(20010, "注册未开放，请联系管理员开通账号", http.StatusForbidden)
+	// ErrMustChangePassword 必须先修改临时密码。
+	ErrMustChangePassword = New(20011, "请先修改临时密码", http.StatusForbidden)
+	// ErrUserNotPending 目标账号不在待审核状态。
+	ErrUserNotPending = New(20013, "账号不在待审核状态", http.StatusConflict)
+	// ErrEmailTaken 邮箱已被其他账号使用。
+	ErrEmailTaken = New(20014, "邮箱已被使用", http.StatusConflict)
 )
 
 // From 把任意错误转成业务错误。

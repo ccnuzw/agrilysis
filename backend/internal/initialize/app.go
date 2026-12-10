@@ -132,7 +132,11 @@ func newUserServices(repoDB *repository.DB, cfg config.Auth, limiter service.Lim
 		Issuer:  cfg.Issuer,
 		Limiter: limiter,
 	}
-	return service.NewAuthService(repo, opts), service.NewAccountService(repo, opts), service.NewUserService(repo)
+	auditRepo := repository.NewUserAuditRepo(repoDB)
+	settingRepo := repository.NewSystemSettingRepo(repoDB)
+	return service.NewAuthService(repo, settingRepo, opts),
+		service.NewAccountService(repo, opts),
+		service.NewUserService(repo, auditRepo, settingRepo)
 }
 
 // newAuthStore 返回鉴权中间件使用的用户状态仓储；没有数据库时返回 nil，只验签。

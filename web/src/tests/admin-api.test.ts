@@ -63,17 +63,23 @@ describe("mapProvider", () => {
       base_url: "https://api.anthropic.com",
       enabled: true,
       has_api_key: true,
+      api_key_masked: "sk-a****mnop",
       model_count: 3,
       enabled_model_count: 1,
     });
     expect(provider.protocol).toBe("anthropic");
     expect(provider.has_api_key).toBe(true);
+    expect(provider.api_key_masked).toBe("sk-a****mnop");
     expect(provider.model_count).toBe(3);
     expect(provider.enabled_model_count).toBe(1);
   });
 
   it("未知协议按 openai 兜底", () => {
     expect(mapProvider({ protocol: "gemini" }).protocol).toBe("openai");
+  });
+
+  it("缺少脱敏密钥时回落为空串", () => {
+    expect(mapProvider({}).api_key_masked).toBe("");
   });
 });
 

@@ -26,6 +26,9 @@ export function RequireRole({ roles, children }: { roles: string[]; children: Re
       </div>
     );
   }
+  if (user.must_change_password && pathname !== "/set-password") {
+    return <Navigate to="/set-password" replace />;
+  }
   if (!roles.includes(user.role)) {
     return <Navigate to="/" replace />;
   }

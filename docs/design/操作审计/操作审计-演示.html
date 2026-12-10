@@ -1,0 +1,3348 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>操作审计 · 设计演示</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+    <style>
+      :root {
+        --radius: 0.625rem;
+        --background: 0 0% 98.5%;
+        --foreground: 240 10% 3.9%;
+        --card: 0 0% 100%;
+        --muted: 240 4.8% 95.9%;
+        --muted-foreground: 240 3.8% 46.1%;
+        --primary: 240 5.9% 10%;
+        --primary-foreground: 0 0% 98%;
+        --accent: 240 4.8% 95.9%;
+        --border: 240 5.9% 90%;
+        --ok: 5 150 105;
+        --bad: 220 38 38;
+        --warn: 180 83 9;
+        --info: 2 132 199;
+        --violet: 124 58 237;
+        color-scheme: light;
+      }
+      .dark {
+        --background: 240 10% 3.9%;
+        --foreground: 0 0% 98%;
+        --card: 240 10% 5.5%;
+        --muted: 240 3.7% 15.9%;
+        --muted-foreground: 240 5% 64.9%;
+        --primary: 0 0% 98%;
+        --primary-foreground: 240 5.9% 10%;
+        --accent: 240 3.7% 15.9%;
+        --border: 240 3.7% 17%;
+        --ok: 52 211 153;
+        --bad: 248 113 113;
+        --warn: 251 191 36;
+        --info: 56 189 248;
+        --violet: 167 139 250;
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        scroll-behavior: smooth;
+      }
+      body {
+        margin: 0;
+        font-family: Geist, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+        background: hsl(var(--background));
+        color: hsl(var(--foreground));
+        -webkit-font-smoothing: antialiased;
+        line-height: 1.55;
+      }
+      code,
+      .mono {
+        font-family: "Geist Mono", "SF Mono", Consolas, monospace;
+      }
+      code {
+        font-size: 0.92em;
+        background: hsl(var(--muted));
+        padding: 1px 5px;
+        border-radius: 5px;
+      }
+      [data-lucide] {
+        width: 1em;
+        height: 1em;
+        flex: none;
+      }
+      h1,
+      h2,
+      h3,
+      h4,
+      p {
+        margin: 0;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        background: none;
+        border: 0;
+        cursor: pointer;
+        padding: 0;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+      }
+      th {
+        font-weight: 500;
+        text-align: left;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .muted {
+        color: hsl(var(--muted-foreground));
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .wrapflex {
+        flex-wrap: wrap;
+      }
+      .spacer {
+        margin-left: auto;
+      }
+
+      .top {
+        position: sticky;
+        top: 0;
+        z-index: 30;
+        background: hsl(var(--background) / 0.92);
+        backdrop-filter: blur(8px);
+        border-bottom: 1px solid hsl(var(--border));
+      }
+      .top-in {
+        max-width: 1160px;
+        margin: 0 auto;
+        padding: 0 20px;
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        height: 56px;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-weight: 600;
+        font-size: 14px;
+        white-space: nowrap;
+      }
+      .logo {
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        background: hsl(var(--primary));
+        color: hsl(var(--primary-foreground));
+        display: grid;
+        place-items: center;
+      }
+      .tabs {
+        display: flex;
+        gap: 2px;
+        margin-left: 8px;
+        overflow-x: auto;
+      }
+      .tab {
+        height: 32px;
+        padding: 0 12px;
+        border-radius: 8px;
+        font-size: 13px;
+        font-weight: 500;
+        color: hsl(var(--muted-foreground));
+        white-space: nowrap;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        transition:
+          background 0.15s,
+          color 0.15s;
+      }
+      .tab:hover {
+        background: hsl(var(--accent));
+        color: hsl(var(--foreground));
+      }
+      .tab[aria-selected="true"] {
+        background: hsl(var(--primary));
+        color: hsl(var(--primary-foreground));
+      }
+      .btn {
+        height: 32px;
+        padding: 0 10px;
+        border-radius: 8px;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 13px;
+        font-weight: 500;
+        white-space: nowrap;
+      }
+      .btn:hover {
+        background: hsl(var(--accent));
+      }
+      .btn-primary {
+        background: hsl(var(--primary));
+        color: hsl(var(--primary-foreground));
+      }
+      .btn-primary:hover {
+        background: hsl(var(--primary) / 0.9);
+      }
+      .btn-outline {
+        border: 1px solid hsl(var(--border));
+      }
+      .btn:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+      .switch {
+        width: 34px;
+        height: 20px;
+        border-radius: 999px;
+        background: hsl(var(--border));
+        position: relative;
+        transition: background 0.15s;
+      }
+      .switch::after {
+        content: "";
+        position: absolute;
+        top: 2px;
+        left: 2px;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background: #fff;
+        transition: transform 0.15s;
+      }
+      .switch[aria-checked="true"] {
+        background: rgb(var(--violet));
+      }
+      .switch[aria-checked="true"]::after {
+        transform: translateX(14px);
+      }
+
+      .wrap {
+        max-width: 1160px;
+        margin: 0 auto;
+        padding: 32px 20px 80px;
+      }
+      .h1 {
+        font-size: 28px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+      .lead {
+        margin-top: 10px;
+        max-width: 820px;
+        font-size: 15px;
+        color: hsl(var(--muted-foreground));
+      }
+      .lead b {
+        color: hsl(var(--foreground));
+      }
+      .sec {
+        margin-top: 36px;
+      }
+      .sec > h2 {
+        font-size: 18px;
+        font-weight: 600;
+      }
+      .sec > .sub {
+        margin: 4px 0 14px;
+        max-width: 820px;
+        font-size: 13.5px;
+        color: hsl(var(--muted-foreground));
+      }
+      .card {
+        border: 1px solid hsl(var(--border));
+        background: hsl(var(--card));
+        border-radius: var(--radius);
+        padding: 16px;
+      }
+      .grid {
+        display: grid;
+        gap: 12px;
+      }
+      .g2 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .g3 {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      @media (max-width: 820px) {
+        .g2,
+        .g3 {
+          grid-template-columns: 1fr;
+        }
+        .top-in {
+          padding: 0 12px;
+        }
+        .wrap {
+          padding: 24px 16px 64px;
+        }
+      }
+      ul.list {
+        margin: 0;
+        padding-left: 18px;
+        font-size: 13.5px;
+      }
+
+      .tag {
+        display: inline-flex;
+        align-items: center;
+        height: 20px;
+        padding: 0 7px;
+        border-radius: 999px;
+        font-size: 11.5px;
+        font-weight: 500;
+        white-space: nowrap;
+      }
+      .t-ok {
+        background: rgb(var(--ok) / 0.12);
+        color: rgb(var(--ok));
+      }
+      .t-bad {
+        background: rgb(var(--bad) / 0.12);
+        color: rgb(var(--bad));
+      }
+      .t-warn {
+        background: rgb(var(--warn) / 0.12);
+        color: rgb(var(--warn));
+      }
+      .t-info {
+        background: rgb(var(--info) / 0.12);
+        color: rgb(var(--info));
+      }
+      .t-mute {
+        background: hsl(var(--muted));
+        color: hsl(var(--muted-foreground));
+      }
+
+      .callout {
+        display: flex;
+        gap: 10px;
+        padding: 12px 14px;
+        border-radius: var(--radius);
+        font-size: 13.5px;
+        border: 1px solid;
+      }
+      .callout > i {
+        margin-top: 3px;
+      }
+      .c-info {
+        background: rgb(var(--info) / 0.07);
+        border-color: rgb(var(--info) / 0.3);
+      }
+      .c-info > i {
+        color: rgb(var(--info));
+      }
+      .c-warn {
+        background: rgb(var(--warn) / 0.07);
+        border-color: rgb(var(--warn) / 0.3);
+      }
+      .c-warn > i {
+        color: rgb(var(--warn));
+      }
+      .c-bad {
+        background: rgb(var(--bad) / 0.07);
+        border-color: rgb(var(--bad) / 0.3);
+      }
+      .c-bad > i {
+        color: rgb(var(--bad));
+      }
+      .c-ok {
+        background: rgb(var(--ok) / 0.07);
+        border-color: rgb(var(--ok) / 0.3);
+      }
+      .c-ok > i {
+        color: rgb(var(--ok));
+      }
+
+      .flow {
+        display: flex;
+        align-items: stretch;
+        gap: 6px;
+        flex-wrap: wrap;
+        padding: 14px;
+        border-radius: var(--radius);
+      }
+      .flow .node {
+        flex: 1 1 140px;
+        border: 1px solid hsl(var(--border));
+        background: hsl(var(--card));
+        border-radius: 10px;
+        padding: 10px 12px;
+        font-size: 12.5px;
+      }
+      .flow .node b {
+        display: block;
+        font-size: 13px;
+        margin-bottom: 2px;
+      }
+      .flow .node.hl {
+        border-color: hsl(var(--primary));
+        box-shadow: 0 0 0 1px hsl(var(--primary));
+      }
+      .flow .arrow {
+        display: grid;
+        place-items: center;
+        color: hsl(var(--muted-foreground));
+      }
+
+      .cmp-wrap {
+        overflow-x: auto;
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius);
+      }
+      .cmp th,
+      .cmp td {
+        padding: 9px 12px;
+        font-size: 13px;
+        vertical-align: top;
+        border-bottom: 1px solid hsl(var(--border));
+      }
+      .cmp tr:last-child th,
+      .cmp tr:last-child td {
+        border-bottom: 0;
+      }
+      .cmp thead th {
+        background: hsl(var(--muted));
+        font-size: 12.5px;
+        white-space: nowrap;
+      }
+      .cmp tbody th {
+        width: 120px;
+        color: hsl(var(--muted-foreground));
+        font-weight: 500;
+      }
+      .cmp .y {
+        color: rgb(var(--ok));
+      }
+      .cmp .m {
+        color: rgb(var(--warn));
+      }
+
+      .steps {
+        list-style: none;
+        counter-reset: s;
+        display: grid;
+        gap: 12px;
+      }
+      .steps li {
+        counter-increment: s;
+        position: relative;
+        padding-left: 32px;
+        font-size: 13.5px;
+      }
+      .steps li::before {
+        content: counter(s);
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        background: hsl(var(--primary));
+        color: hsl(var(--primary-foreground));
+        display: grid;
+        place-items: center;
+        font-size: 12px;
+        font-weight: 600;
+      }
+      .steps li small {
+        display: block;
+        color: hsl(var(--muted-foreground));
+        font-size: 12.5px;
+      }
+
+      .codeblock {
+        background: hsl(var(--muted));
+        border-radius: var(--radius);
+        padding: 14px;
+        font-family: "Geist Mono", "SF Mono", Consolas, monospace;
+        font-size: 12.5px;
+        overflow-x: auto;
+      }
+
+      .frame {
+        border: 1px solid hsl(var(--border));
+        border-radius: 12px;
+        overflow: hidden;
+        background: hsl(var(--background));
+      }
+      .frame-bar {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 8px 12px;
+        background: hsl(var(--muted));
+        font-size: 12px;
+        color: hsl(var(--muted-foreground));
+      }
+      .dot {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: hsl(var(--border));
+      }
+      .proto {
+        min-height: 560px;
+        position: relative;
+      }
+
+      .note {
+        outline: 1.5px dashed rgb(var(--violet));
+        outline-offset: 3px;
+        position: relative;
+      }
+      .note-txt {
+        display: none;
+        margin-top: 6px;
+        font-size: 11.5px;
+        line-height: 1.5;
+        color: rgb(var(--violet));
+      }
+      .show-notes .note-txt {
+        display: block;
+      }
+      body:not(.show-notes) .note {
+        outline: none;
+      }
+
+      .toast {
+        position: fixed;
+        bottom: 22px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 90;
+        pointer-events: none;
+      }
+      .toast > div {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        border: 1px solid hsl(var(--border));
+        background: hsl(var(--card));
+        border-radius: 10px;
+        padding: 10px 14px;
+        font-size: 13px;
+        box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
+        max-width: min(520px, calc(100vw - 32px));
+      }
+
+      @media (min-width: 821px) {
+        .demo-grid {
+          grid-template-columns: 240px minmax(0, 1fr);
+        }
+      }
+
+      /* 操作审计专用 */
+      .field {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        font-size: 11.5px;
+        color: hsl(var(--muted-foreground));
+        min-width: 0;
+      }
+      .input,
+      .select {
+        height: 34px;
+        border: 1px solid hsl(var(--border));
+        border-radius: 8px;
+        background: hsl(var(--background));
+        padding: 0 9px;
+        font: inherit;
+        font-size: 12.5px;
+        color: hsl(var(--foreground));
+        min-width: 0;
+        width: 100%;
+        outline: none;
+      }
+      .input:focus,
+      .select:focus {
+        border-color: hsl(var(--primary) / 0.45);
+        box-shadow: 0 0 0 2px hsl(var(--primary) / 0.08);
+      }
+      .seg {
+        display: inline-flex;
+        align-items: center;
+        background: hsl(var(--muted));
+        border-radius: 8px;
+        padding: 2px;
+        gap: 1px;
+      }
+      .seg button {
+        height: 28px;
+        padding: 0 9px;
+        border-radius: 6px;
+        font-size: 12px;
+        color: hsl(var(--muted-foreground));
+        white-space: nowrap;
+      }
+      .seg button[aria-pressed="true"] {
+        background: hsl(var(--card));
+        color: hsl(var(--foreground));
+        box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+        font-weight: 500;
+      }
+      .seg button:hover {
+        color: hsl(var(--foreground));
+      }
+      .inline-error {
+        display: flex;
+        gap: 8px;
+        margin-top: 10px;
+        border: 1px solid rgb(var(--bad) / 0.3);
+        background: rgb(var(--bad) / 0.07);
+        color: rgb(var(--bad));
+        border-radius: 8px;
+        padding: 8px 10px;
+        font-size: 12.5px;
+      }
+      .inline-info {
+        display: flex;
+        gap: 8px;
+        margin-top: 10px;
+        border: 1px solid rgb(var(--info) / 0.3);
+        background: rgb(var(--info) / 0.07);
+        color: rgb(var(--info));
+        border-radius: 8px;
+        padding: 8px 10px;
+        font-size: 12.5px;
+      }
+
+      /* 假应用外壳 */
+      .app {
+        display: flex;
+        min-height: 640px;
+        background: hsl(var(--background));
+      }
+      .side {
+        width: 184px;
+        flex: none;
+        border-right: 1px solid hsl(var(--border));
+        background: hsl(var(--muted) / 0.55);
+        padding: 14px 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+      .side-brand {
+        display: flex;
+        align-items: baseline;
+        gap: 6px;
+        padding: 0 6px;
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .side-brand span {
+        font-size: 10.5px;
+        font-weight: 400;
+        color: hsl(var(--muted-foreground));
+      }
+      .nav {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .nav-item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        height: 32px;
+        padding: 0 8px;
+        border-radius: 7px;
+        font-size: 12.5px;
+        color: hsl(var(--muted-foreground));
+      }
+      .nav-item.active {
+        background: hsl(var(--card));
+        color: hsl(var(--foreground));
+        font-weight: 500;
+        box-shadow: 0 1px 1px rgb(0 0 0 / 0.04);
+      }
+      .side-user {
+        margin-top: auto;
+        border-top: 1px solid hsl(var(--border));
+        padding: 10px 6px 0;
+        font-size: 11.5px;
+        color: hsl(var(--muted-foreground));
+        display: grid;
+        gap: 2px;
+      }
+      .main {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+      }
+      .appbar {
+        height: 54px;
+        flex: none;
+        border-bottom: 1px solid hsl(var(--border));
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 0 16px;
+      }
+      .content {
+        padding: 20px 20px 28px;
+        min-width: 0;
+      }
+      .pagehead {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 18px;
+      }
+      .pagehead h1 {
+        font-size: 21px;
+        font-weight: 650;
+        letter-spacing: -0.01em;
+      }
+      .pagehead p {
+        margin-top: 4px;
+        font-size: 12.5px;
+        color: hsl(var(--muted-foreground));
+      }
+      .filterbar {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 10px;
+        align-items: end;
+        padding: 12px;
+        border: 1px solid hsl(var(--border));
+        border-radius: 10px;
+        background: hsl(var(--card));
+      }
+      .filterbar .span2 {
+        grid-column: span 2;
+      }
+      .filter-actions {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .filterbar .btn {
+        height: 34px;
+      }
+      .custom-range {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        grid-column: span 2;
+      }
+      .more-row {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 10px;
+        grid-column: 1 / -1;
+        padding-top: 2px;
+      }
+      .table-wrap {
+        margin-top: 14px;
+        border: 1px solid hsl(var(--border));
+        border-radius: 10px;
+        overflow: hidden;
+        background: hsl(var(--card));
+      }
+      .table-scroll {
+        overflow-x: auto;
+      }
+      .table {
+        width: 100%;
+        font-size: 12.5px;
+        min-width: 720px;
+      }
+      .table th {
+        padding: 9px 12px;
+        background: hsl(var(--muted) / 0.65);
+        color: hsl(var(--muted-foreground));
+        font-size: 11.5px;
+        font-weight: 500;
+        white-space: nowrap;
+      }
+      .table td {
+        padding: 11px 12px;
+        border-top: 1px solid hsl(var(--border));
+        vertical-align: middle;
+      }
+      .table tr.data-row {
+        cursor: pointer;
+      }
+      .table tr.data-row:hover {
+        background: hsl(var(--accent) / 0.55);
+      }
+      .table tr.data-row:focus-visible {
+        outline: 2px solid hsl(var(--primary) / 0.45);
+        outline-offset: -2px;
+      }
+      .time-cell {
+        white-space: nowrap;
+        color: hsl(var(--muted-foreground));
+        font-variant-numeric: tabular-nums;
+      }
+      .actor-cell {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+      }
+      .avatar {
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        background: hsl(var(--primary));
+        color: hsl(var(--primary-foreground));
+        font-size: 10.5px;
+        font-weight: 600;
+        flex: none;
+      }
+      .actor-cell .name {
+        font-weight: 500;
+        max-width: 120px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .actor-cell .role {
+        font-size: 10.5px;
+        color: hsl(var(--muted-foreground));
+        white-space: nowrap;
+      }
+      .action-cell {
+        display: flex;
+        align-items: flex-start;
+        gap: 7px;
+        min-width: 0;
+      }
+      .sev-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        margin-top: 5px;
+        flex: none;
+        background: hsl(var(--muted-foreground));
+      }
+      .sev-dot.warning {
+        background: rgb(var(--warn));
+      }
+      .sev-dot.critical {
+        background: rgb(var(--bad));
+      }
+      .action-cell .label {
+        font-weight: 500;
+      }
+      .action-cell .target {
+        display: block;
+        color: hsl(var(--muted-foreground));
+        font-size: 11.5px;
+        margin-top: 1px;
+        max-width: 220px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        border-radius: 999px;
+        padding: 1px 7px;
+        font-size: 11px;
+        font-weight: 500;
+        white-space: nowrap;
+      }
+      .badge.ok {
+        background: rgb(var(--ok) / 0.12);
+        color: rgb(var(--ok));
+      }
+      .badge.fail {
+        background: rgb(var(--bad) / 0.12);
+        color: rgb(var(--bad));
+      }
+      .badge.info {
+        background: rgb(var(--info) / 0.12);
+        color: rgb(var(--info));
+      }
+      .badge.warn {
+        background: rgb(var(--warn) / 0.12);
+        color: rgb(var(--warn));
+      }
+      .badge.mute {
+        background: hsl(var(--muted));
+        color: hsl(var(--muted-foreground));
+      }
+      .ip-cell {
+        color: hsl(var(--muted-foreground));
+        font-size: 11.5px;
+        white-space: nowrap;
+      }
+      .chev {
+        color: hsl(var(--muted-foreground));
+        display: grid;
+        place-items: center;
+      }
+      .table-foot {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 10px 12px;
+        border-top: 1px solid hsl(var(--border));
+        font-size: 12px;
+        color: hsl(var(--muted-foreground));
+        flex-wrap: wrap;
+      }
+      .pager {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .pager .btn {
+        height: 28px;
+        font-size: 12px;
+        border: 1px solid hsl(var(--border));
+      }
+      .pager .btn:hover:not(:disabled) {
+        background: hsl(var(--accent));
+      }
+      .state {
+        padding: 42px 20px;
+        text-align: center;
+        color: hsl(var(--muted-foreground));
+        font-size: 12.5px;
+      }
+      .state .state-icon {
+        width: 38px;
+        height: 38px;
+        margin: 0 auto 10px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        background: hsl(var(--muted));
+        color: hsl(var(--muted-foreground));
+      }
+      .state b {
+        display: block;
+        color: hsl(var(--foreground));
+        font-size: 14px;
+        margin-bottom: 4px;
+      }
+      .state .btn {
+        margin-top: 12px;
+      }
+      .skeleton-row td {
+        padding: 12px;
+      }
+      .sk {
+        height: 12px;
+        border-radius: 6px;
+        background: hsl(var(--muted));
+        animation: pulse 1.2s ease-in-out infinite;
+      }
+      @keyframes pulse {
+        0%,
+        100% {
+          opacity: 0.55;
+        }
+        50% {
+          opacity: 1;
+        }
+      }
+      .kbd {
+        font-family: "Geist Mono", monospace;
+        font-size: 11px;
+        border: 1px solid hsl(var(--border));
+        border-bottom-width: 2px;
+        border-radius: 5px;
+        padding: 0 5px;
+        background: hsl(var(--card));
+      }
+
+      /* 抽屉 */
+      .overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 60;
+        background: rgb(0 0 0 / 0.32);
+        backdrop-filter: blur(1px);
+      }
+      .drawer {
+        position: fixed;
+        top: 0;
+        right: 0;
+        z-index: 70;
+        width: min(480px, 100vw);
+        height: 100dvh;
+        background: hsl(var(--card));
+        border-left: 1px solid hsl(var(--border));
+        box-shadow: -16px 0 48px rgb(0 0 0 / 0.14);
+        display: flex;
+        flex-direction: column;
+      }
+      .drawer-head {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        padding: 16px 18px;
+        border-bottom: 1px solid hsl(var(--border));
+        flex: none;
+      }
+      .drawer-head h2 {
+        font-size: 16px;
+        font-weight: 600;
+        line-height: 1.35;
+      }
+      .drawer-head .sub {
+        margin-top: 4px;
+        font-size: 12px;
+        color: hsl(var(--muted-foreground));
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .drawer-body {
+        padding: 16px 18px 36px;
+        overflow: auto;
+      }
+      .drawer-section {
+        margin-bottom: 18px;
+      }
+      .drawer-section h3 {
+        font-size: 12px;
+        font-weight: 600;
+        color: hsl(var(--muted-foreground));
+        text-transform: none;
+        letter-spacing: 0.02em;
+        margin-bottom: 8px;
+      }
+      .kv {
+        display: grid;
+        grid-template-columns: 88px minmax(0, 1fr);
+        gap: 7px 10px;
+        font-size: 12.5px;
+      }
+      .kv dt {
+        color: hsl(var(--muted-foreground));
+      }
+      .kv dd {
+        margin: 0;
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      .copy-line {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+      }
+      .copy-line code {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        max-width: 100%;
+      }
+      .diff {
+        width: 100%;
+        font-size: 12px;
+      }
+      .diff th,
+      .diff td {
+        padding: 6px 8px;
+        border-top: 1px solid hsl(var(--border));
+        vertical-align: top;
+      }
+      .diff thead th {
+        border-top: 0;
+        color: hsl(var(--muted-foreground));
+        font-size: 11px;
+        font-weight: 500;
+      }
+      .diff td.field-name {
+        color: hsl(var(--muted-foreground));
+        white-space: nowrap;
+        width: 28%;
+      }
+      .diff .old {
+        color: rgb(var(--bad));
+        text-decoration: line-through;
+        text-decoration-color: rgb(var(--bad) / 0.35);
+      }
+      .diff .new {
+        color: rgb(var(--ok));
+        font-weight: 500;
+      }
+      .diff .same {
+        color: hsl(var(--muted-foreground));
+      }
+      .json {
+        background: hsl(var(--muted));
+        border-radius: 8px;
+        padding: 10px;
+        font-family: "Geist Mono", monospace;
+        font-size: 11.5px;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        color: hsl(var(--foreground));
+      }
+      .drawer-note {
+        border-top: 1px solid hsl(var(--border));
+        margin-top: 18px;
+        padding-top: 10px;
+        font-size: 11.5px;
+        color: rgb(var(--violet));
+      }
+      .dialog {
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        z-index: 80;
+        width: min(420px, calc(100vw - 32px));
+        background: hsl(var(--card));
+        border: 1px solid hsl(var(--border));
+        border-radius: 12px;
+        padding: 18px;
+        box-shadow: 0 18px 60px rgb(0 0 0 / 0.2);
+      }
+      .dialog h3 {
+        font-size: 16px;
+        font-weight: 600;
+      }
+      .dialog p {
+        margin-top: 8px;
+        font-size: 13px;
+        color: hsl(var(--muted-foreground));
+      }
+      .dialog .callout {
+        margin-top: 12px;
+        font-size: 12.5px;
+      }
+      .dialog-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+        margin-top: 16px;
+      }
+      .denied {
+        padding: 56px 24px;
+        max-width: 520px;
+        margin: 0 auto;
+        text-align: center;
+      }
+      .denied .state-icon {
+        width: 50px;
+        height: 50px;
+        margin: 0 auto 14px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        background: rgb(var(--bad) / 0.1);
+        color: rgb(var(--bad));
+      }
+      .denied h2 {
+        font-size: 19px;
+        font-weight: 600;
+      }
+      .denied p {
+        margin-top: 8px;
+        font-size: 13px;
+        color: hsl(var(--muted-foreground));
+      }
+
+      /* 交互演示 */
+      .opt {
+        text-align: left;
+        border: 1px solid hsl(var(--border));
+        border-radius: 8px;
+        padding: 9px 10px;
+        font-size: 12.5px;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        background: hsl(var(--card));
+      }
+      .opt:hover {
+        background: hsl(var(--accent));
+      }
+      .opt[aria-pressed="true"] {
+        border-color: hsl(var(--primary));
+        box-shadow: 0 0 0 1px hsl(var(--primary));
+      }
+      .opt small {
+        color: hsl(var(--muted-foreground));
+        font-size: 11px;
+      }
+      .form-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 10px;
+        margin: 14px 0;
+      }
+      .form-grid .wide {
+        grid-column: span 2;
+      }
+      .chip-row {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+        margin-top: 6px;
+      }
+      .filter-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        height: 22px;
+        padding: 0 7px;
+        border-radius: 6px;
+        background: hsl(var(--muted));
+        font-size: 11px;
+        color: hsl(var(--muted-foreground));
+      }
+      .filter-chip b {
+        color: hsl(var(--foreground));
+        font-weight: 500;
+      }
+
+      @media (max-width: 980px) {
+        .filterbar {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+        .filterbar .span2 {
+          grid-column: span 2;
+        }
+      }
+      @media (max-width: 760px) {
+        .app {
+          flex-direction: column;
+        }
+        .side {
+          width: auto;
+          border-right: 0;
+          border-bottom: 1px solid hsl(var(--border));
+          padding: 10px 12px;
+          flex-direction: row;
+          align-items: center;
+          gap: 10px;
+          overflow-x: auto;
+        }
+        .side-brand {
+          flex: none;
+        }
+        .nav {
+          flex-direction: row;
+          flex: none;
+        }
+        .nav-item {
+          white-space: nowrap;
+        }
+        .side-user {
+          display: none;
+        }
+        .filterbar {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .filterbar .span2,
+        .custom-range {
+          grid-column: span 2;
+        }
+        .more-row {
+          grid-template-columns: 1fr;
+        }
+        .form-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .form-grid .wide {
+          grid-column: span 2;
+        }
+        .content {
+          padding: 16px 12px 22px;
+        }
+      }
+      @media (max-width: 480px) {
+        .filterbar,
+        .filterbar .span2,
+        .custom-range,
+        .form-grid,
+        .form-grid .wide {
+          grid-column: span 1;
+          grid-template-columns: 1fr;
+        }
+        .table {
+          min-width: 680px;
+        }
+        .drawer-head,
+        .drawer-body {
+          padding-left: 14px;
+          padding-right: 14px;
+        }
+      }
+    </style>
+  </head>
+
+  <body class="show-notes">
+    <header class="top">
+      <div class="top-in">
+        <div class="brand">
+          <span class="logo"><i data-lucide="scroll-text"></i></span>操作审计 · 设计演示
+        </div>
+        <div class="tabs" role="tablist">
+          <button class="tab" role="tab" data-tab="overview" aria-selected="true">
+            <i data-lucide="map"></i>总览
+          </button>
+          <button class="tab" role="tab" data-tab="demo" aria-selected="false">
+            <i data-lucide="mouse-pointer-click"></i>交互演示
+          </button>
+          <button class="tab" role="tab" data-tab="proto" aria-selected="false">
+            <i data-lucide="layout-dashboard"></i>可点击原型
+          </button>
+          <button class="tab" role="tab" data-tab="impl" aria-selected="false">
+            <i data-lucide="database"></i>数据与接口
+          </button>
+        </div>
+        <div class="spacer row">
+          <label class="row muted" style="font-size: 12px">
+            设计标注
+            <button class="switch" id="notesSw" role="switch" aria-checked="true" onclick="toggleNotes()"></button>
+          </label>
+          <button class="btn" onclick="document.documentElement.classList.toggle('dark')" aria-label="切换明暗主题">
+            <i data-lucide="sun-moon"></i>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <!-- ============ 总览 ============ -->
+      <section id="tab-overview">
+        <h1 class="h1">操作审计：谁在什么时候，对什么对象做了什么</h1>
+        <p class="lead">
+          给超级管理员一本可追责、可排障、可导出的操作账本：记录 <b>管理变更、登录安全与审计导出</b>，失败与权限拒绝也记；
+          <b>列表、详情等只读浏览不记录</b>。全局审计只对超管开放，管理员仍可在用户详情看单个用户的操作记录。
+        </p>
+
+        <div class="callout c-info" style="margin-top: 16px">
+          <i data-lucide="info"></i>
+          <div>
+            <b>阅读说明。</b>本页是设计演示，不是已上线功能；事件、页面与导出均为示意，接口与表结构是提案。准绳是同目录的
+            <code>操作审计.md</code>。原型数据在内存里，刷新复原，不调用真实接口。
+            <br />
+            <span class="muted">核实度图例：</span>
+            <span class="tag t-ok">已核对官方页面</span>
+            <span class="tag t-info">调研检索，未逐条复核</span>
+            <span class="tag t-warn">未验证 · 需实测</span>
+            <span class="tag t-mute">提案 / 示意</span>
+          </div>
+        </div>
+
+        <div class="sec">
+          <h2>一条操作怎么变成一条可查的事件</h2>
+          <p class="sub">这张图回答：成功、失败和登录分别在哪里写，为什么不会重复，也不会漏。</p>
+          <div class="flow note">
+            <div class="node"><b>① 请求进入</b>Auth 校验令牌，写入操作者、IP、UA、request_id</div>
+            <div class="arrow"><i data-lucide="arrow-right"></i></div>
+            <div class="node hl"><b>② 业务变更</b>Service 构造 before/after，与业务变更同一事务写 audit_logs</div>
+            <div class="arrow"><i data-lucide="arrow-right"></i></div>
+            <div class="node"><b>③ 失败补记</b>4xx/5xx 时，失败中间件按路由映射补 result=failure</div>
+            <div class="arrow"><i data-lucide="arrow-right"></i></div>
+            <div class="node"><b>④ 只读查询</b>超管按时间/操作者/模块/动作/结果检索，打开详情</div>
+            <div class="arrow"><i data-lucide="arrow-right"></i></div>
+            <div class="node"><b>⑤ 导出</b>CSV 下载，导出本身再写一条 audit.export</div>
+          </div>
+          <div class="note-txt">
+            设计：成功事件由知道业务语义的 service 写，失败与拒绝由中间件兜底；两者用 request_id + action 唯一索引去重。只读请求不进入审计，避免把审计变成访问日志。
+          </div>
+          <div class="callout c-warn" style="margin-top: 10px">
+            <i data-lucide="corner-down-right"></i>
+            <div>
+              <b>回退与兜底：</b>成功变更的审计写失败 → 业务事务回滚，不允许「改了但查不到」；失败/登录/导出的审计写失败 → 只记应用日志，不改变已写出的 HTTP 结果；
+              查询或导出接口不可用 → 错误卡片带 request_id，不拿旧数据冒充新数据。
+            </div>
+          </div>
+        </div>
+
+        <div class="sec">
+          <h2>记什么、不记什么、谁能看</h2>
+          <p class="sub">边界比功能更重要：审计不是全量访问日志，也不是业务数据变更日志。</p>
+          <div class="grid g3">
+            <div class="card">
+              <div class="row"><i data-lucide="scroll-text"></i><b>记录</b></div>
+              <div class="row wrapflex" style="margin-top: 6px">
+                <span class="tag t-info">本期</span>
+                <span class="tag t-mute">状态变更</span>
+              </div>
+              <p class="muted" style="font-size: 13px; margin-top: 8px">
+                <b>用户、模型、设置、登录、导出。</b>会改变状态或涉及安全边界的动作；失败与越权尝试也记。
+              </p>
+            </div>
+            <div class="card">
+              <div class="row"><i data-lucide="ban"></i><b>不记录</b></div>
+              <div class="row wrapflex" style="margin-top: 6px">
+                <span class="tag t-mute">边界</span>
+              </div>
+              <p class="muted" style="font-size: 13px; margin-top: 8px">
+                <b>只读浏览、普通用户资料、模型偏好。</b>不进审计；需要看访问行为时走应用日志，不混进这张表。
+              </p>
+            </div>
+            <div class="card">
+              <div class="row"><i data-lucide="shield"></i><b>权限</b></div>
+              <div class="row wrapflex" style="margin-top: 6px">
+                <span class="tag t-warn">最小暴露</span>
+              </div>
+              <p class="muted" style="font-size: 13px; margin-top: 8px">
+                <b>全局只给超管；管理员只看用户详情里的单用户记录。</b>导出也是敏感动作，同样写审计。
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="sec">
+          <h2>和主流系统比，取舍在哪</h2>
+          <p class="sub">取「事件字段完整、固定筛选、热窗口 + 导出」这些共同点；舍掉外部 SIEM、全文检索与实时告警。</p>
+          <div class="cmp-wrap">
+            <table class="cmp">
+              <thead>
+                <tr>
+                  <th></th>
+                  <th>阿里云 ActionTrail</th>
+                  <th>AWS CloudTrail</th>
+                  <th>GitLab Audit Events</th>
+                  <th>Vercel Audit Logs</th>
+                  <th>Cloudflare Audit Logs</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th>事件模型</th>
+                  <td class="y">管控事件；登录控制台也算</td>
+                  <td>管理事件，含 errorCode</td>
+                  <td>管理员操作；登录历史单独</td>
+                  <td class="y">actor / IP / UA / request_id / previous / next</td>
+                  <td>账号级动作，含登录</td>
+                </tr>
+                <tr>
+                  <th>筛选</th>
+                  <td class="y">时间、用户、资源类型/名称、操作</td>
+                  <td>事件名、用户、资源、来源、时间</td>
+                  <td>操作者 + 日期，API 最多 30 天</td>
+                  <td>时间范围，导出</td>
+                  <td>邮箱/域名 + 日期</td>
+                </tr>
+                <tr>
+                  <th>详情</th>
+                  <td>事件详情 + 下载</td>
+                  <td>请求参数、来源、错误</td>
+                  <td>操作者、对象、时间</td>
+                  <td class="y">前后状态 JSON</td>
+                  <td>基础字段</td>
+                </tr>
+                <tr>
+                  <th>保留</th>
+                  <td>90 天在线，可投递 SLS/OSS</td>
+                  <td>90 天，Trail 长期</td>
+                  <td>永久</td>
+                  <td>导出 90 天</td>
+                  <td>18 个月，Logpush 更长</td>
+                </tr>
+                <tr>
+                  <th>导出 / 外送</th>
+                  <td>SLS / OSS</td>
+                  <td>CSV / JSON / Trail</td>
+                  <td>流式外送</td>
+                  <td class="y">CSV；导出本身也记审计</td>
+                  <td>CSV；Logpush</td>
+                </tr>
+                <tr>
+                  <th>失败记录</th>
+                  <td>部分</td>
+                  <td class="y">有 errorCode</td>
+                  <td>登录失败在 Authentication log</td>
+                  <td>部分</td>
+                  <td>部分</td>
+                </tr>
+                <tr>
+                  <th>权限</th>
+                  <td>云账号</td>
+                  <td>IAM</td>
+                  <td>Instance Admin</td>
+                  <td>Owner / Security</td>
+                  <td>账号成员</td>
+                </tr>
+                <tr>
+                  <th>本项目采用</th>
+                  <td colspan="5">
+                    <b>学 Vercel 的事件字段</b>（actor / IP / UA / request_id / before-after），<b>学 ActionTrail 的热窗口 + 导出</b>；
+                    失败与拒绝也记；全局只给超管；一期不接外部存储。
+                  </td>
+                </tr>
+                <tr>
+                  <th>核实度</th>
+                  <td><span class="tag t-ok">已核对官方页面</span></td>
+                  <td><span class="tag t-info">调研未复核</span></td>
+                  <td><span class="tag t-ok">已核对官方页面</span></td>
+                  <td><span class="tag t-ok">已核对官方页面</span></td>
+                  <td><span class="tag t-ok">已核对官方页面</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="sec">
+          <h2>当模型供应商半夜被停用，超管要查是谁改的</h2>
+          <p class="sub">从「听说出事了」到「能对上一条请求」的完整路径，以及必须提前说清的边界。</p>
+          <div class="grid g2">
+            <div class="card">
+              <ol class="steps" style="margin: 0; padding: 0">
+                <li><b>打开操作审计</b><small>默认最近 7 天，按时间倒序。</small></li>
+                <li><b>模块选「模型管理」，动作选「修改供应商 / 启停模型」</b><small>也可以直接搜供应商名称。</small></li>
+                <li><b>点开事件详情</b><small>看操作者、角色、IP、UA、request_id、before → after。</small></li>
+                <li><b>复制 request_id 去应用日志对账</b><small>能看到同一次请求的耗时、错误码与调用链。</small></li>
+                <li><b>需要归档时导出 CSV</b><small>导出会再写一条 audit.export，行数与筛选条件可追溯。</small></li>
+              </ol>
+            </div>
+            <div class="card">
+              <div class="callout c-warn">
+                <i data-lucide="triangle-alert"></i>
+                <div>
+                  <b>边界：审计不是实时告警。</b>
+                  <ul class="list" style="margin-top: 6px">
+                    <li>没有推送；出事后要有人主动来查。</li>
+                    <li>90 天以前在线查不到；数据还在库，归档在二期。</li>
+                    <li>导出最多 5000 条，超限必须缩小范围。</li>
+                    <li>旧记录没有 request_id / UA / before-after，详情会如实显示「旧记录」。</li>
+                  </ul>
+                </div>
+              </div>
+              <p class="muted" style="font-size: 12.5px; margin-top: 10px">
+                交付时要提前说：保留 ≠ 永久可查；一期没有告警与外部 SIEM。
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 交互演示 ============ -->
+      <section id="tab-demo" hidden>
+        <h1 class="h1">同一个动作，会写成什么事件</h1>
+        <p class="lead">
+          左侧选择一个动作，右侧实时生成事件。你可以改操作者、对象和结果，看 <b>action 注册表</b> 如何决定模块、严重级、目标与筛选命中。
+          这里的数据与 JSON 只示意，不调用接口。
+        </p>
+        <div class="grid g2 demo-grid" style="margin-top: 20px">
+          <div id="optList" class="grid" style="align-content: start"></div>
+          <div id="optPanel" class="card"></div>
+        </div>
+        <div class="callout c-info" style="margin-top: 14px">
+          <i data-lucide="info"></i>
+          <div>
+            <b>为什么用注册表：</b>动作名、模块、严重级、目标类型只在一处定义；写入校验、接口目录和前端下拉都读它。新增动作不改表结构，但必须同步中文名与路由映射。
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 可点击原型 ============ -->
+      <section id="tab-proto" hidden>
+        <h1 class="h1">可点击原型：全局操作审计</h1>
+        <p class="lead">
+          预置 18 条事件，默认最近 7 天；原型每页 6 条（实际 20 条），导出与请求耗时均为示意。点任意行打开详情；在操作者输入 <code>error</code> 查询可看接口失败，输入
+          <code>none</code> 可看空状态；把时间切到 <b>90 天</b> 并清空其他筛选后导出，会触发 <b>5000 条上限</b>错误。
+          右上角把身份切到「管理员」，看无权限状态。原型数据在内存里，刷新复原。
+        </p>
+        <div class="frame" style="margin-top: 18px">
+          <div class="frame-bar">
+            <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+            <span style="margin-left: 8px">admin.example.com / 管理 / 操作审计</span>
+            <span class="spacer mono" id="fakeAddr" style="font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap"
+              >/admin/audit</span
+            >
+          </div>
+          <div class="proto" id="proto">
+            <div class="app">
+              <aside class="side">
+                <div class="side-brand">AgriLysis <span>v0.1.0</span></div>
+                <div class="nav">
+                  <div class="nav-item"><i data-lucide="layout-dashboard"></i>概览</div>
+                  <div class="nav-item"><i data-lucide="activity"></i>运行状态</div>
+                  <div class="nav-item"><i data-lucide="user"></i>账号</div>
+                  <div class="nav-item active" id="navAudit"><i data-lucide="scroll-text"></i>操作审计</div>
+                  <div class="nav-item"><i data-lucide="users"></i>用户管理</div>
+                  <div class="nav-item"><i data-lucide="bot"></i>模型管理</div>
+                </div>
+                <div class="side-user">
+                  <b id="sideUserName" style="color: hsl(var(--foreground)); font-weight: 500">zhang</b>
+                  <span id="sideUserRole">超级管理员</span>
+                </div>
+              </aside>
+
+              <div class="main">
+                <div class="appbar">
+                  <div class="row">
+                    <b style="font-size: 13px">操作审计</b>
+                    <span class="tag t-warn" id="auditRoleTag">仅超管</span>
+                  </div>
+                  <div class="row">
+                    <select class="select" id="identity" style="width: auto; height: 30px" aria-label="切换当前身份">
+                      <option value="super_admin">身份：超级管理员 zhang</option>
+                      <option value="admin">身份：管理员 li</option>
+                    </select>
+                    <button class="btn btn-outline" id="refreshBtn"><i data-lucide="refresh-cw"></i>刷新</button>
+                    <button class="btn btn-primary" id="exportBtn"><i data-lucide="download"></i>导出 CSV</button>
+                  </div>
+                </div>
+
+                <div class="content" id="auditView">
+                  <div class="pagehead">
+                    <div>
+                      <h1>操作审计</h1>
+                      <p>谁在什么时候，对什么对象做了什么。只读浏览不记录。</p>
+                    </div>
+                    <div class="muted" id="updatedAt" style="font-size: 11.5px; white-space: nowrap">更新于 15:05:00</div>
+                  </div>
+
+                  <div class="note">
+                    <div class="filterbar">
+                      <div class="field" style="grid-column: span 2">
+                        <span>时间</span>
+                        <div class="row wrapflex" style="gap: 6px">
+                          <div class="seg" id="presetSeg" role="group" aria-label="时间范围">
+                            <button data-preset="24h" aria-pressed="false">24 小时</button>
+                            <button data-preset="7d" aria-pressed="true">7 天</button>
+                            <button data-preset="30d" aria-pressed="false">30 天</button>
+                            <button data-preset="90d" aria-pressed="false">90 天</button>
+                            <button data-preset="custom" aria-pressed="false">自定义</button>
+                          </div>
+                        </div>
+                      </div>
+                      <div class="field">
+                        <label for="actorInput">操作者</label>
+                        <input class="input" id="actorInput" placeholder="用户名" maxlength="64" autocomplete="off" />
+                      </div>
+                      <div class="field">
+                        <label for="moduleSelect">模块</label>
+                        <select class="select" id="moduleSelect">
+                          <option value="">全部模块</option>
+                          <option value="auth">登录与安全</option>
+                          <option value="user">用户管理</option>
+                          <option value="provider">模型管理</option>
+                          <option value="settings">系统设置</option>
+                          <option value="audit">操作审计</option>
+                        </select>
+                      </div>
+                      <div class="filter-actions">
+                        <button class="btn btn-primary" id="queryBtn"><i data-lucide="search"></i>查询</button>
+                        <button class="btn btn-outline" id="resetBtn">重置</button>
+                      </div>
+
+                      <div class="custom-range" id="customRange" hidden>
+                        <div class="field">
+                          <label for="fromDate">开始日期</label>
+                          <input class="input" id="fromDate" type="date" value="2026-12-03" />
+                        </div>
+                        <div class="field">
+                          <label for="toDate">结束日期</label>
+                          <input class="input" id="toDate" type="date" value="2026-12-10" />
+                        </div>
+                      </div>
+
+                      <div class="field">
+                        <label for="actionSelect">动作</label>
+                        <select class="select" id="actionSelect">
+                          <option value="">全部动作</option>
+                        </select>
+                      </div>
+                      <div class="field">
+                        <label for="resultSelect">结果</label>
+                        <select class="select" id="resultSelect">
+                          <option value="">全部结果</option>
+                          <option value="success">成功</option>
+                          <option value="failure">失败</option>
+                        </select>
+                      </div>
+                      <div class="field span2">
+                        <label for="qInput">关键词（对象名称 / request_id / IP）</label>
+                        <input class="input" id="qInput" placeholder="例如 lisi、7c1f、10.0.0.8" maxlength="64" autocomplete="off" />
+                      </div>
+                      <div class="filter-actions">
+                        <button class="btn btn-outline" id="moreBtn" aria-expanded="false">
+                          <i data-lucide="filter"></i>更多筛选
+                        </button>
+                      </div>
+
+                      <div class="more-row" id="moreRow" hidden>
+                        <div class="field">
+                          <label for="severitySelect">严重级</label>
+                          <select class="select" id="severitySelect">
+                            <option value="">全部严重级</option>
+                            <option value="info">普通</option>
+                            <option value="warning">敏感</option>
+                            <option value="critical">高危</option>
+                          </select>
+                        </div>
+                        <div class="field">
+                          <label for="targetTypeSelect">目标类型</label>
+                          <select class="select" id="targetTypeSelect">
+                            <option value="">全部目标</option>
+                            <option value="user">用户</option>
+                            <option value="provider">模型供应商</option>
+                            <option value="model">模型</option>
+                            <option value="setting">系统设置</option>
+                            <option value="audit">审计</option>
+                          </select>
+                        </div>
+                        <div class="field">
+                          <label for="targetIdInput">目标 ID</label>
+                          <input class="input" id="targetIdInput" type="number" min="1" placeholder="例如 12" />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="note-txt">
+                    设计：筛选维度固定为时间、操作者、模块/动作、结果、关键词；不做全文检索。筛选改变后点「查询」才发请求，避免每敲一个字打一次接口。
+                  </div>
+
+                  <div id="filterError" class="inline-error" hidden>
+                    <i data-lucide="circle-alert"></i><span id="filterErrorText"></span>
+                  </div>
+
+                  <div class="note table-wrap" style="margin-top: 14px">
+                    <div class="table-scroll">
+                      <table class="table" aria-label="操作审计事件">
+                        <thead>
+                          <tr>
+                            <th style="width: 150px">时间</th>
+                            <th style="width: 150px">操作者</th>
+                            <th>动作 / 对象</th>
+                            <th style="width: 92px">结果</th>
+                            <th style="width: 104px">来源</th>
+                            <th style="width: 44px"></th>
+                          </tr>
+                        </thead>
+                        <tbody id="auditRows"></tbody>
+                      </table>
+                    </div>
+                    <div class="table-foot" id="auditFoot">
+                      <span id="auditCount">共 0 条</span>
+                      <div class="pager">
+                        <button class="btn" id="prevBtn" disabled><i data-lucide="chevron-left"></i>上一页</button>
+                        <span id="pageInfo" class="mono" style="font-size: 11.5px">1 / 1</span>
+                        <button class="btn" id="nextBtn" disabled>下一页<i data-lucide="chevron-right"></i></button>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="note-txt">
+                    设计：成功与失败同表；失败带业务码。行可键盘聚焦，Enter 打开详情；详情只读，不提供编辑/删除。表格在窄屏横向滚动，不把整页撑破。
+                  </div>
+                </div>
+
+                <div class="content" id="deniedView" hidden>
+                  <div class="denied">
+                    <div class="state-icon"><i data-lucide="shield"></i></div>
+                    <h2>需要超级管理员权限</h2>
+                    <p>
+                      操作审计包含其他管理员的动作、登录失败与来源 IP，只有 <code>super_admin</code> 能看。
+                      后端会对全局列表、详情与导出返回 <code>10003</code>；前端路由守卫只负责体验（隐藏入口、跳回首页），真正的拒绝在后端。本卡模拟的是绕过前端守卫直接请求接口的结果。
+                    </p>
+                    <div class="row" style="justify-content: center; margin-top: 14px">
+                      <button class="btn btn-primary" id="backSuperBtn">切换回超级管理员</button>
+                    </div>
+                    <div class="note-txt" style="text-align: left; margin-top: 18px">
+                      设计：不给 admin 返回 404 假装不存在；明确 403，便于排障。侧栏入口按角色隐藏，直链仍由后端拦住。
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="overlay" id="overlay" hidden></div>
+            <div class="drawer" id="drawer" hidden role="dialog" aria-modal="true" aria-labelledby="drawerTitle">
+              <div class="drawer-head">
+                <div style="min-width: 0; flex: 1">
+                  <h2 id="drawerTitle">事件详情</h2>
+                  <div class="sub" id="drawerSub"></div>
+                </div>
+                <button class="btn" id="drawerClose" aria-label="关闭详情"><i data-lucide="x"></i></button>
+              </div>
+              <div class="drawer-body" id="drawerBody"></div>
+            </div>
+
+            <div class="overlay" id="exportOverlay" hidden></div>
+            <div class="dialog" id="exportDialog" hidden role="dialog" aria-modal="true" aria-labelledby="exportTitle">
+              <h3 id="exportTitle">导出当前筛选</h3>
+              <p>将当前筛选结果导出为 CSV。下载在浏览器本地完成，不生成外部链接。</p>
+              <div class="callout c-warn">
+                <i data-lucide="triangle-alert"></i>
+                <div><b>最多 5000 条。</b>导出成功会写一条 <code>audit.export</code> 审计；超限请缩小时间范围或增加筛选。</div>
+              </div>
+              <div class="dialog-actions">
+                <button class="btn btn-outline" id="exportCancel">取消</button>
+                <button class="btn btn-primary" id="exportConfirm"><i data-lucide="download"></i>确认导出</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 数据与接口 ============ -->
+      <section id="tab-impl" hidden>
+        <h1 class="h1">数据与接口（提案）</h1>
+        <p class="lead">
+          下面全部是设计提案，尚未实现；对应 Markdown 设计文档的第 6.7–6.10 节。目标是把事件写到开发者能直接照着建表、写接口的粒度。
+        </p>
+
+        <div class="sec">
+          <h2>关系</h2>
+          <p class="sub">审计独立于业务对象存在：不建外键，目标用多态字段。</p>
+          <div class="cmp-wrap">
+            <table class="cmp">
+              <thead>
+                <tr>
+                  <th>对象</th>
+                  <th>关系</th>
+                  <th>为什么</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th><code>audit_logs.actor_id</code></th>
+                  <td>逻辑指向 <code>users.id</code>，无外键</td>
+                  <td>用户不删除；审计要独立保留，改名后仍显示快照。</td>
+                </tr>
+                <tr>
+                  <th><code>audit_logs.target_type / target_id</code></th>
+                  <td>多态：<code>user / provider / model / setting / audit</code></td>
+                  <td>一张表覆盖多种对象，避免为每类对象建一张审计表。</td>
+                </tr>
+                <tr>
+                  <th><code>user_audit_logs</code></th>
+                  <td>一次性回填进 <code>audit_logs</code>，旧表保留一个版本</td>
+                  <td>遵循 Expand–Contract；旧 ID 保留，序列重置。</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="sec">
+          <h2>数据模型</h2>
+          <p class="sub">沿用现有 SQL 迁移机制；新表只追加，不提供更新/删除接口。</p>
+          <div class="cmp-wrap">
+            <table class="cmp">
+              <thead>
+                <tr>
+                  <th colspan="2"><code>audit_logs</code> 表（提案）</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><th><code>id BIGSERIAL</code></th><td>主键；回填旧表 ID，序列重置到最大值。</td></tr>
+                <tr><th><code>created_at TIMESTAMPTZ</code></th><td>事件时间；索引 <code>(created_at DESC, id DESC)</code>。</td></tr>
+                <tr><th><code>actor_id / actor_name / actor_role</code></th><td>操作者 ID、名称快照、角色快照；未知为 <code>0 / ''</code>。</td></tr>
+                <tr><th><code>module / action</code></th><td><code>auth / user / provider / settings / audit</code> + 注册表 action；不建数据库枚举。</td></tr>
+                <tr><th><code>severity</code></th><td><code>info / warning / critical</code>；只用于展示与筛选。</td></tr>
+                <tr><th><code>target_type / target_id / target_name</code></th><td>多态目标；索引 <code>(target_type, target_id, created_at DESC)</code>。</td></tr>
+                <tr><th><code>result / error_code / error_msg</code></th><td><code>success / failure</code>；失败带业务码与用户可读文案；成功为 <code>0 / ''</code>。</td></tr>
+                <tr><th><code>ip / user_agent / request_id</code></th><td>来源与请求对账；UA 截断 512；<code>request_id + action</code> 建唯一部分索引防重复。</td></tr>
+                <tr><th><code>detail JSONB</code></th><td>额外信息：筛选条件、行数、原因；不存敏感值。</td></tr>
+                <tr><th><code>before / after JSONB</code></th><td>字段级变更；登录/无变更动作可为 <code>NULL</code>。</td></tr>
+                <tr><th>索引</th><td><code>created_at</code>、<code>actor_id</code>、<code>target</code>、<code>module+action</code>、<code>result</code>、<code>request_id + action</code> 部分唯一。</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="sec">
+          <h2>接口</h2>
+          <p class="sub">统一响应 <code>{code,msg,data,request_id}</code>；全局接口只对超管。</p>
+          <div class="cmp-wrap">
+            <table class="cmp">
+              <thead>
+                <tr>
+                  <th>方法与路径</th>
+                  <th>权限</th>
+                  <th>说明 / 业务错误</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th><code>GET /admin/audit-logs</code></th>
+                  <td>super_admin</td>
+                  <td>分页筛选；默认 7 天、最多 90 天；<code>10009</code> 跨度超限、<code>10001</code> 参数错。</td>
+                </tr>
+                <tr>
+                  <th><code>GET /admin/audit-logs/:id</code></th>
+                  <td>super_admin</td>
+                  <td>完整事件；不存在 <code>10004</code>。</td>
+                </tr>
+                <tr>
+                  <th><code>GET /admin/audit-logs/meta</code></th>
+                  <td>admin / super_admin</td>
+                  <td>模块与动作目录，无事件数据；供全局页与用户详情共用标签。</td>
+                </tr>
+                <tr>
+                  <th><code>POST /admin/audit-logs/export</code></th>
+                  <td>super_admin</td>
+                  <td>返回 CSV 文本；最多 5000 条；<code>10010</code> 超限；成功写 <code>audit.export</code>。</td>
+                </tr>
+                <tr>
+                  <th><code>GET /admin/users/:id/audit</code></th>
+                  <td>admin / super_admin</td>
+                  <td>保留：单用户相关事件，读 <code>audit_logs</code>，旧字段兼容。</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="sec">
+          <h2>核心流程伪代码（提案）</h2>
+          <div class="codeblock"><pre style="margin: 0; font: inherit; white-space: pre-wrap">// 1) 成功变更：service 写，事务内落库
+func (s *UserService) SetRole(ctx, actor Actor, targetID uint64, role string) error {
+    target := s.mustGetTarget(ctx, targetID)
+    entry := newAudit(actor, "user.role_change").
+        Target("user", target.ID, target.Username).
+        Before(map[string]any{"role": target.Role}).
+        After(map[string]any{"role": role})
+    return s.users.SetRole(ctx, targetID, role, entry) // tx: UPDATE users; INSERT audit_logs
+}
+
+// 2) 失败/拒绝：authed 组中间件在 c.Next() 后补记
+func AuditFailure(writer AuditWriter) gin.HandlerFunc {
+    return func(c *gin.Context) {
+        c.Next()
+        if c.Writer.Status() < 400 && c.GetInt(reqctx.BizCode) == 0 { return }
+        action, ok := model.AuditActionForRoute(c.FullPath())
+        if !ok || c.GetUint64(reqctx.UserID) == 0 { return }
+        // result=failure, error_code, error_msg, request_id, ip, user_agent
+        _ = writer.Write(context.WithoutCancel(c.Request.Context()), entry)
+    }
+}
+
+// 3) 导出：先写审计，再返回 CSV
+func (s *AuditService) Export(ctx, actor Actor, filter Filter) (ExportResult, error) {
+    rows, err := s.query(ctx, filter, 5001)
+    if err != nil { return ..., err }
+    if len(rows) > 5000 { return ..., errcode.ErrAuditExportTooLarge }
+    if err := s.audit.Write(ctx, exportEntry(actor, filter, len(rows))); err != nil {
+        return ..., errcode.ErrDependencyUnavailable // 不返回内容
+    }
+    return ExportResult{Filename: ..., Rows: len(rows), CSV: renderCSV(rows)}, nil
+}</pre></div>
+        </div>
+
+        <div class="sec">
+          <h2>已确认的决定</h2>
+          <div class="card">
+            <ol class="list" style="padding-left: 18px">
+              <li><b>全局审计只给超级管理员。</b>admin 保留用户详情里的单用户记录；不新增 auditor 角色。</li>
+              <li><b>首期记录管理变更 + 登录安全 + 审计导出。</b>不记只读浏览、普通用户资料与模型偏好。</li>
+              <li><b>失败与权限拒绝也记。</b>成功由 service 写，失败由中间件补记，用 request_id 去重。</li>
+              <li><b>长期保留 + 90 天查询窗口。</b>默认 7 天；导出最多 5000 条/90 天；不自动删除。</li>
+              <li><b>主文档已回写。</b>以上决定写回 <code>操作审计.md</code> 第 1 节 D1–D13 与第 11 节 Q1–Q4。</li>
+            </ol>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+      const $ = (s, r = document) => r.querySelector(s);
+      const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+      const esc = (s) =>
+        String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+      const icons = () => {
+        if (window.lucide) lucide.createIcons();
+      };
+
+      function toggleNotes() {
+        const on = document.body.classList.toggle("show-notes");
+        $("#notesSw").setAttribute("aria-checked", String(on));
+      }
+
+      let toastTimer;
+      function toast(msg, kind = "ok") {
+        const icon = { ok: "circle-check", bad: "circle-x", warn: "triangle-alert", info: "info" }[kind] || "info";
+        $("#toast").innerHTML = `<div><i data-lucide="${icon}" style="color: rgb(var(--${kind}))"></i>${esc(msg)}</div>`;
+        icons();
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => ($("#toast").innerHTML = ""), 2600);
+      }
+
+      function showTab(id) {
+        $$("main > section").forEach((s) => (s.hidden = s.id !== "tab-" + id));
+        $$(".tab").forEach((t) => t.setAttribute("aria-selected", String(t.dataset.tab === id)));
+        window.scrollTo(0, 0);
+        if (id === "proto") {
+          icons();
+          renderTable();
+        }
+        if (id === "demo") renderDemo();
+      }
+      $$(".tab").forEach((t) => t.addEventListener("click", () => showTab(t.dataset.tab)));
+
+      /* ============================================================
+         动作注册表（示意）
+         ============================================================ */
+      const MODULES = {
+        auth: "登录与安全",
+        user: "用户管理",
+        provider: "模型管理",
+        settings: "系统设置",
+        audit: "操作审计",
+      };
+
+      const ACTIONS = {
+        "user.role_change": { module: "user", label: "修改角色", severity: "critical", target: "user" },
+        "user.status_change": { module: "user", label: "修改状态", severity: "warning", target: "user" },
+        "user.create": { module: "user", label: "管理员建号", severity: "warning", target: "user" },
+        "user.approve": { module: "user", label: "审核通过", severity: "info", target: "user" },
+        "user.reject": { module: "user", label: "审核拒绝", severity: "warning", target: "user" },
+        "user.password_reset": { module: "user", label: "重置密码", severity: "warning", target: "user" },
+        "user.force_logout": { module: "user", label: "强制下线", severity: "warning", target: "user" },
+        "user.register": { module: "user", label: "自助注册", severity: "info", target: "user" },
+        "user.password_change": { module: "user", label: "用户修改密码", severity: "warning", target: "user" },
+        "auth.login": { module: "auth", label: "登录成功", severity: "info", target: "user" },
+        "auth.login_failed": { module: "auth", label: "登录失败", severity: "warning", target: "user" },
+        "auth.logout_all": { module: "auth", label: "退出所有设备", severity: "warning", target: "user" },
+        "settings.registration_change": { module: "settings", label: "修改注册策略", severity: "critical", target: "setting" },
+        "provider.create": { module: "provider", label: "新增供应商", severity: "warning", target: "provider" },
+        "provider.update": { module: "provider", label: "修改供应商", severity: "warning", target: "provider" },
+        "provider.delete": { module: "provider", label: "删除供应商", severity: "critical", target: "provider" },
+        "provider.reorder": { module: "provider", label: "调整供应商顺序", severity: "info", target: "provider" },
+        "provider.sync": { module: "provider", label: "同步模型目录", severity: "info", target: "provider" },
+        "provider.model_toggle": { module: "provider", label: "启用/停用模型", severity: "warning", target: "model" },
+        "audit.export": { module: "audit", label: "导出审计日志", severity: "warning", target: "audit" },
+      };
+
+      const SEVERITY = {
+        info: { label: "普通", cls: "mute" },
+        warning: { label: "敏感", cls: "warn" },
+        critical: { label: "高危", cls: "fail" },
+      };
+
+      function actionLabel(action) {
+        return ACTIONS[action]?.label || action;
+      }
+      function moduleLabel(module) {
+        return MODULES[module] || module;
+      }
+      function severityOf(action) {
+        return ACTIONS[action]?.severity || "info";
+      }
+
+      /* ============================================================
+         交互演示
+         ============================================================ */
+      let demoAction = "user.role_change";
+      let demoState = { actor: "zhang", target: "lisi", result: "success" };
+      const DEMO_TARGETS = {
+        "user.role_change": "lisi",
+        "auth.login_failed": "wangwu",
+        "provider.delete": "OpenAI 主渠道",
+        "settings.registration_change": "注册策略",
+        "audit.export": "操作审计",
+        "provider.model_toggle": "gpt-4o-mini",
+      };
+      const DEMO_ACTORS = {
+        "auth.login_failed": "wangwu",
+      };
+
+      function renderDemo() {
+        const list = $("#optList");
+        list.innerHTML = Object.entries(ACTIONS)
+          .filter(([key]) => ["user.role_change", "auth.login_failed", "provider.delete", "settings.registration_change", "audit.export", "provider.model_toggle"].includes(key))
+          .map(
+            ([key, spec]) => `
+            <button class="opt" data-action="${esc(key)}" aria-pressed="${key === demoAction}">
+              <b>${esc(spec.label)}</b>
+              <small>${esc(moduleLabel(spec.module))} · ${esc(SEVERITY[spec.severity]?.label || spec.severity)}</small>
+            </button>`,
+          )
+          .join("");
+        $$("#optList .opt").forEach((btn) =>
+          btn.addEventListener("click", () => {
+            demoAction = btn.dataset.action;
+            demoState.target = DEMO_TARGETS[demoAction] || demoState.target;
+            demoState.actor = DEMO_ACTORS[demoAction] || "zhang";
+            renderDemo();
+          }),
+        );
+        renderDemoPanel();
+      }
+
+      function demoEvent() {
+        const spec = ACTIONS[demoAction];
+        const beforeAfter = demoDiff(demoAction);
+        const role = demoState.actor === "zhang" ? "super_admin" : demoState.actor === "li" ? "admin" : "user";
+        const failed = demoState.result === "failure";
+        const loginFailed = demoAction === "auth.login_failed";
+        const targetId = loginFailed
+          ? 0
+          : spec.target === "setting" || spec.target === "audit"
+            ? 0
+            : spec.target === "provider"
+              ? 3
+              : spec.target === "model"
+                ? 77
+                : 12;
+        return {
+          id: 9001,
+          created_at: "2026-12-10T15:05:00+08:00",
+          actor_id: role === "super_admin" ? 3 : role === "admin" ? 4 : 0,
+          actor_name: demoState.actor,
+          actor_role: role,
+          module: spec.module,
+          action: demoAction,
+          severity: spec.severity,
+          target_type: spec.target,
+          target_id: targetId,
+          target_name: demoState.target,
+          result: demoState.result,
+          error_code: failed ? (loginFailed ? 20002 : 10003) : 0,
+          error_msg: failed ? (loginFailed ? "用户名或密码不正确" : "没有操作权限") : "",
+          ip: "10.0.0.8",
+          user_agent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/126",
+          request_id: "7c1f9a2e-4b8d-4f1a-9c2e-2d7f0a6b3c11",
+          detail: demoDetail(demoAction),
+          before: beforeAfter.before,
+          after: beforeAfter.after,
+        };
+      }
+
+      function demoDiff(action) {
+        switch (action) {
+          case "user.role_change":
+            return { before: { role: "user" }, after: { role: "admin" } };
+          case "provider.delete":
+            return { before: { name: "OpenAI 主渠道", protocol: "openai", base_url: "https://api.openai.com/v1", models: 18 }, after: null };
+          case "settings.registration_change":
+            return { before: { mode: "review" }, after: { mode: "closed" } };
+          case "provider.model_toggle":
+            return { before: { enabled: false }, after: { enabled: true } };
+          case "auth.login_failed":
+            return { before: null, after: null };
+          case "audit.export":
+            return { before: null, after: null };
+          default:
+            return { before: null, after: null };
+        }
+      }
+
+      function demoDetail(action) {
+        if (action === "auth.login_failed") return { username: demoState.target, reason: "invalid_credentials" };
+        if (action === "audit.export") return { filters: { from: "2026-11-10", to: "2026-12-10", module: "user" }, rows: 342 };
+        if (action === "provider.delete") return { api_key: "redacted" };
+        return {};
+      }
+
+      function renderDemoPanel() {
+        const spec = ACTIONS[demoAction];
+        $("#optPanel").innerHTML = `
+          <div class="row wrapflex" style="justify-content: space-between; gap: 8px">
+            <div>
+              <div class="row wrapflex" style="gap: 6px">
+                <b style="font-size: 16px">${esc(spec.label)}</b>
+                <span class="tag t-mute">${esc(demoAction)}</span>
+              </div>
+              <div class="muted" style="font-size: 12px; margin-top: 4px">${esc(moduleLabel(spec.module))} · ${esc(spec.target)}</div>
+            </div>
+            <div class="row wrapflex">
+              <span class="tag ${spec.severity === "critical" ? "t-bad" : spec.severity === "warning" ? "t-warn" : "t-mute"}">${esc(SEVERITY[spec.severity].label)}</span>
+              <span class="tag ${demoState.result === "failure" ? "t-bad" : "t-ok"}" id="demoResultBadge">${demoState.result === "failure" ? "失败" : "成功"}</span>
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="field">
+              <label for="demoActor">操作者</label>
+              <input class="input" id="demoActor" value="${esc(demoState.actor)}" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label for="demoTarget">对象</label>
+              <input class="input" id="demoTarget" value="${esc(demoState.target)}" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label for="demoResult">结果</label>
+              <select class="select" id="demoResult">
+                <option value="success" ${demoState.result === "success" ? "selected" : ""}>成功</option>
+                <option value="failure" ${demoState.result === "failure" ? "selected" : ""}>失败</option>
+              </select>
+            </div>
+            <div class="field">
+              <span>命中筛选</span>
+              <div class="chip-row" id="demoChips" style="margin-top: 2px"></div>
+            </div>
+          </div>
+
+          <div class="drawer-section">
+            <h3 style="font-size: 12px; font-weight: 600; color: hsl(var(--muted-foreground)); margin-bottom: 8px">会写入的事件（示意）</h3>
+            <div class="json" id="demoJson"></div>
+          </div>
+
+          <div class="drawer-section">
+            <h3 style="font-size: 12px; font-weight: 600; color: hsl(var(--muted-foreground)); margin-bottom: 8px">变更前后</h3>
+            <div id="demoDiff"></div>
+          </div>
+        `;
+        icons();
+        // 输入只更新状态与右侧预览，不整体重绘面板，否则输入框会逐字失焦。
+        $("#demoActor").addEventListener("input", (e) => {
+          demoState.actor = e.target.value;
+          renderDemoPreview();
+        });
+        $("#demoTarget").addEventListener("input", (e) => {
+          demoState.target = e.target.value;
+          renderDemoPreview();
+        });
+        $("#demoResult").addEventListener("change", (e) => {
+          demoState.result = e.target.value;
+          renderDemoPreview();
+        });
+        renderDemoPreview();
+      }
+
+      function renderDemoPreview() {
+        const spec = ACTIONS[demoAction];
+        const ev = demoEvent();
+        const diff = demoDiff(demoAction);
+        const json = $("#demoJson");
+        if (json) json.textContent = JSON.stringify(ev, null, 2);
+        const diffBox = $("#demoDiff");
+        if (diffBox) diffBox.innerHTML = diffTable(diff.before, diff.after);
+        const chips = $("#demoChips");
+        if (chips) {
+          chips.innerHTML = `
+            <span class="filter-chip">模块 <b>${esc(moduleLabel(spec.module))}</b></span>
+            <span class="filter-chip">动作 <b>${esc(spec.label)}</b></span>
+            <span class="filter-chip">结果 <b>${demoState.result === "failure" ? "失败" : "成功"}</b></span>
+          `;
+        }
+        const badge = $("#demoResultBadge");
+        if (badge) {
+          badge.className = `tag ${demoState.result === "failure" ? "t-bad" : "t-ok"}`;
+          badge.textContent = demoState.result === "failure" ? "失败" : "成功";
+        }
+      }
+
+      /* ============================================================
+         可点击原型数据
+         ============================================================ */
+      const DEMO_NOW = new Date("2026-12-10T15:05:00+08:00");
+      const PAGE_SIZE = 6;
+
+      const events = [
+        {
+          id: 8421,
+          created_at: "2026-12-10T14:32:08+08:00",
+          actor_id: 3,
+          actor_name: "zhang",
+          actor_role: "super_admin",
+          module: "user",
+          action: "user.role_change",
+          severity: "critical",
+          target_type: "user",
+          target_id: 12,
+          target_name: "lisi",
+          result: "success",
+          error_code: 0,
+          error_msg: "",
+          ip: "10.0.0.8",
+          user_agent: "Mozilla/5.0 (Macintosh) Chrome/126",
+          request_id: "7c1f9a2e-4b8d-4f1a-9c2e-2d7f0a6b3c11",
+          detail: { reason: "promotion" },
+          before: { role: "user" },
+          after: { role: "admin" },
+        },
+        {
+          id: 8420,
+          created_at: "2026-12-10T14:28:41+08:00",
+          actor_id: 3,
+          actor_name: "zhang",
+          actor_role: "super_admin",
+          module: "provider",
+          action: "provider.delete",
+          severity: "critical",
+          target_type: "provider",
+          target_id: 3,
+          target_name: "OpenAI 主渠道",
+          result: "success",
+          error_code: 0,
+          error_msg: "",
+          ip: "10.0.0.8",
+          user_agent: "Mozilla/5.0 (Macintosh) Chrome/126",
+          request_id: "a2d8f1c4-8e6a-4d9b-b3f1-5a7c9e2d0f44",
+          detail: { deleted_models: 18 },
+          before: { name: "OpenAI 主渠道", protocol: "openai", base_url: "https://api.openai.com/v1", models: 18 },
+          after: null,
+        },
+        {
+          id: 8419,
+          created_at: "2026-12-10T14:20:03+08:00",
+          actor_id: 0,
+          actor_name: "wangwu",
+          actor_role: "",
+          module: "auth",
+          action: "auth.login_failed",
+          severity: "warning",
+          target_type: "user",
+          target_id: 0,
+          target_name: "wangwu",
+          result: "failure",
+          error_code: 20002,
+          error_msg: "用户名或密码不正确",
+          ip: "203.0.113.24",
+          user_agent: "Mozilla/5.0 (Windows NT 10.0) Edge/126",
+          request_id: "c0e3a7b2-1f4d-4a8c-9e6b-3d2f7a1c8b55",
+          detail: { username: "wangwu", reason: "invalid_credentials" },
+          before: null,
+          after: null,
+        },
+        {
+          id: 8418,
+          created_at: "2026-12-10T13:58:12+08:00",
+          actor_id: 4,
+          actor_name: "li",
+          actor_role: "admin",
+          module: "user",
+          action: "user.status_change",
+          severity: "warning",
+          target_type: "user",
+          target_id: 18,
+          target_name: "zhaoliu",
+          result: "success",
+          error_code: 0,
+          error_msg: "",
+          ip: "10.0.0.9",
+          user_agent: "Mozilla/5.0 (Macintosh) Safari/605",
+          request_id: "5f2b8d1a-6c3e-4f7a-8d0b-2e9c4a7f1b33",
+          detail: {},
+          before: { status: 1 },
+          after: { status: 0 },
+        },
+        {
+          id: 8417,
+          created_at: "2026-12-10T13:45:50+08:00",
+          actor_id: 4,
+          actor_name: "li",
+          actor_role: "admin",
+          module: "user",
+          action: "user.role_change",
+          severity: "critical",
+          target_type: "user",
+          target_id: 3,
+          target_name: "zhang",
+          result: "failure",
+          error_code: 10003,
+          error_msg: "没有操作权限",
+          ip: "10.0.0.9",
+          user_agent: "Mozilla/5.0 (Macintosh) Safari/605",
+          request_id: "b7e1c3a9-4d2f-4b6a-9c8e-1f5a2d7b0e66",
+          detail: { attempted_role: "super_admin" },
+          before: null,
+          after: null,
+        },
+        {
+          id: 8416,
+          created_at: "2026-12-10T13:30:22+08:00",
+          actor_id: 5,
+          actor_name: "wang",
+          actor_role: "super_admin",
+          module: "settings",
+          action: "settings.registration_change",
+          severity: "critical",
+          target_type: "setting",
+          target_id: 0,
+          target_name: "注册策略",
+          result: "success",
+          error_code: 0,
+          error_msg: "",
+          ip: "10.0.0.7",
+          user_agent: "Mozilla/5.0 (Macintosh) Chrome/125",
+          request_id: "d9a2f4c7-3b1e-4e8a-9f6c-0d7b5a2e1c88",
+          detail: {},
+          before: { mode: "review" },
+          after: { mode: "closed" },
+        },
+        {
+          id: 8415,
+          created_at: "2026-12-10T13:12:10+08:00",
+          actor_id: 3,
+          actor_name: "zhang",
+          actor_role: "super_admin",
+          module: "provider",
+          action: "provider.update",
+          severity: "warning",
+          target_type: "provider",
+          target_id: 2,
+          target_name: "Anthropic 官方",
+          result: "success",
+          error_code: 0,
+          error_msg: "",
+          ip: "10.0.0.8",
+          user_agent: "Mozilla/5.0 (Macintosh) Chrome/126",
+          request_id: "e1c7b9a3-2f5d-4a1e-8b6c-3d9f0a2e7b44",
+          detail: { api_key: "changed" },
+          before: { base_url: "https://api.anthropic.com" },
+          after: { base_url: "https://api.anthropic.com/v1", api_key: "changed" },
+        },
+        {
+          id: 8414,
+          created_at: "2026-12-10T12:58:44+08:00",
+          actor_id: 3,
+          actor_name: "zhang",
+          actor_role: "super_admin",
+          module: "provider",
+          action: "provider.sync",
+          severity: "info",
+          target_type: "provider",
+          target_id: 2,
+          target_name: "Anthropic 官方",
+          result: "success",
+          error_code: 0,
+          error_msg: "",
+          ip: "10.0.0.8",
+          user_agent: "Mozilla/5.0 (Macintosh) Chrome/126",
+          request_id: "f3a8d2c6-9b4e-4c7a-8e1d-5f2b0c9a3d77",
+          detail: { added: 2, updated: 3, deleted: 1 },
+          before: null,
+          after: null,
+        },
+        {
+          id: 8413,
+          created_at: "2026-12-10T12:40:01+08:00",
+          actor_id: 4,
+          actor_name: "li",
+          actor_role: "admin",
+          module: "user",
+          action: "user.approve",
+          severity: "info",
+          target_type: "user",
+          target_id: 21,
+          target_name: "chenqi",
+          result: "success",
+          error_code: 0,
+          error_msg: "",
+          ip: "10.0.0.9",
+          user_agent: "Mozilla/5.0 (Macintosh) Safari/605",
+          request_id: "a6b2e8d4-7c1f-4f9a-8d3e-2b0c5a7f1e99",
+          detail: {},
+          before: { status: 2 },
+          after: { status: 1 },
+        },
+        {
+          id: 8412,
+          created_at: "2026-12-10T12:22:19+08:00",
+          actor_id: 3,
+          actor_name: "zhang",
+          actor_role: "super_admin",
+          module: "audit",
+          action: "audit.export",
+          severity: "warning",
+          target_type: "audit",
+          target_id: 0,
+          target_name: "操作审计",
+          result: "success",
+          error_code: 0,
+          error_msg: "",
+          ip: "10.0.0.8",
+          user_agent: "Mozilla/5.0 (Macintosh) Chrome/126",
+          request_id: "c2d7a9f1-5e3b-4a8c-9f0d-1b6e4c2a7d55",
+          detail: { filters: { from: "2026-11-10", to: "2026-12-10", module: "user" }, rows: 342 },
+          before: null,
+          after: null,
+        },
+        {
+          id: 8411,
+          created_at: "2026-12-10T12:05:33+08:00",
+          actor_id: 3,
+          actor_name: "zhang",
+          actor_role: "super_admin",
+          module: "auth",
+          action: "auth.login",
+          severity: "info",
+          target_type: "user",
+          target_id: 3,
+          target_name: "zhang",
+          result: "success",
+          error_code: 0,
+          error_msg: "",
+          ip: "10.0.0.8",
+          user_agent: "Mozilla/5.0 (Macintosh) Chrome/126",
+          request_id: "d4f1b8c2-6a9e-4e3b-8c7d-0f2a5b9e1c66",
+          detail: { method: "password" },
+          before: null,
+          after: null,
+        },
+        {
+          id: 8410,
+          created_at: "2026-12-10T11:48:12+08:00",
+          actor_id: 4,
+          actor_name: "li",
+          actor_role: "admin",
+          module: "provider",
+          action: "provider.model_toggle",
+          severity: "warning",
+          target_type: "model",
+          target_id: 77,
+          target_name: "gpt-4o-mini",
+          result: "success",
+          error_code: 0,
+          error_msg: "",
+          ip: "10.0.0.9",
+          user_agent: "Mozilla/5.0 (Macintosh) Safari/605",
+          request_id: "e7c3a1d8-2b4f-4a9e-8d5c-6f0b3a2e1d44",
+          detail: {},
+          before: { enabled: false },
+          after: { enabled: true },
+        },
+        {
+          id: 8409,
+          created_at: "2026-12-10T11:30:00+08:00",
+          actor_id: 3,
+          actor_name: "zhang",
+          actor_role: "super_admin",
+          module: "provider",
+          action: "provider.create",
+          severity: "warning",
+          target_type: "provider",
+          target_id: 4,
+          target_name: "DeepSeek 备用",
+          result: "success",
+          error_code: 0,
+          error_msg: "",
+          ip: "10.0.0.8",
+          user_agent: "Mozilla/5.0 (Macintosh) Chrome/126",
+          request_id: "f9b2d7c4-1e5a-4c8b-9d0f-3a6e2b1c7d88",
+          detail: {},
+          before: null,
+          after: { name: "DeepSeek 备用", protocol: "openai", base_url: "https://api.deepseek.com/v1", enabled: true },
+        },
+        {
+          id: 8408,
+          created_at: "2026-12-10T10:15:00+08:00",
+          actor_id: 4,
+          actor_name: "li",
+          actor_role: "admin",
+          module: "user",
+          action: "user.force_logout",
+          severity: "warning",
+          target_type: "user",
+          target_id: 18,
+          target_name: "zhaoliu",
+          result: "success",
+          error_code: 0,
+          error_msg: "",
+          ip: "10.0.0.9",
+          user_agent: "Mozilla/5.0 (Macintosh) Safari/605",
+          request_id: "a1c8e4b7-3d2f-4f9a-8e6c-5b0d2a7f1c33",
+          detail: { token_version_before: 3, token_version_after: 4 },
+          before: null,
+          after: null,
+        },
+        {
+          id: 8407,
+          created_at: "2026-12-10T09:12:00+08:00",
+          actor_id: 0,
+          actor_name: "admin",
+          actor_role: "",
+          module: "auth",
+          action: "auth.login_failed",
+          severity: "warning",
+          target_type: "user",
+          target_id: 0,
+          target_name: "admin",
+          result: "failure",
+          error_code: 20003,
+          error_msg: "账号已停用，请联系管理员",
+          ip: "198.51.100.9",
+          user_agent: "curl/8.4.0",
+          request_id: "b3f9d1a6-8c4e-4a2b-9f7d-0e5c3a1b8d22",
+          detail: { username: "admin", reason: "disabled" },
+          before: null,
+          after: null,
+        },
+        {
+          id: 8406,
+          created_at: "2026-12-08T16:20:00+08:00",
+          actor_id: 3,
+          actor_name: "zhang",
+          actor_role: "super_admin",
+          module: "user",
+          action: "user.create",
+          severity: "warning",
+          target_type: "user",
+          target_id: 22,
+          target_name: "sunba",
+          result: "success",
+          error_code: 0,
+          error_msg: "",
+          ip: "10.0.0.8",
+          user_agent: "Mozilla/5.0 (Macintosh) Chrome/126",
+          request_id: "c8a1e3d7-5f2b-4c9a-8d6e-0b3a7c1f2d55",
+          detail: { must_change_password: true },
+          before: null,
+          after: { username: "sunba", role: "user", email: "sunba@example.com" },
+        },
+        {
+          id: 8405,
+          created_at: "2026-12-01T10:02:00+08:00",
+          actor_id: 4,
+          actor_name: "li",
+          actor_role: "admin",
+          module: "provider",
+          action: "provider.update",
+          severity: "warning",
+          target_type: "provider",
+          target_id: 4,
+          target_name: "DeepSeek 备用",
+          result: "success",
+          error_code: 0,
+          error_msg: "",
+          ip: "10.0.0.9",
+          user_agent: "Mozilla/5.0 (Macintosh) Safari/605",
+          request_id: "d1b7c4a9-6e3f-4a8b-9c0d-2f5a1b7e3c44",
+          detail: { api_key: "changed" },
+          before: { enabled: true },
+          after: { enabled: false, api_key: "changed" },
+        },
+        {
+          id: 8404,
+          created_at: "2026-11-20T09:40:00+08:00",
+          actor_id: 5,
+          actor_name: "wang",
+          actor_role: "super_admin",
+          module: "settings",
+          action: "settings.registration_change",
+          severity: "critical",
+          target_type: "setting",
+          target_id: 0,
+          target_name: "注册策略",
+          result: "success",
+          error_code: 0,
+          error_msg: "",
+          ip: "10.0.0.7",
+          user_agent: "Mozilla/5.0 (Macintosh) Chrome/125",
+          request_id: "e5a2c8d1-9f4b-4e7a-8c3d-1b6f0a5c2e77",
+          detail: {},
+          before: { mode: "closed" },
+          after: { mode: "review" },
+        },
+      ];
+
+      let exportEventId = 8422;
+
+      const state = {
+        preset: "7d",
+        actor: "",
+        module: "",
+        action: "",
+        targetId: "",
+        result: "",
+        severity: "",
+        targetType: "",
+        q: "",
+        page: 1,
+        identity: "super_admin",
+        loading: false,
+        error: null,
+        lastUpdated: new Date(),
+      };
+
+      function fmtTime(iso) {
+        const d = new Date(iso);
+        if (Number.isNaN(d.getTime())) return "—";
+        return d.toLocaleString("zh-CN", {
+          timeZone: "Asia/Shanghai",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+          hour12: false,
+        });
+      }
+
+      function fmtShort(iso) {
+        const d = new Date(iso);
+        return d.toLocaleString("zh-CN", {
+          timeZone: "Asia/Shanghai",
+          month: "2-digit",
+          day: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false,
+        });
+      }
+
+      function bounds() {
+        const now = DEMO_NOW.getTime();
+        if (state.preset === "24h") return { from: now - 24 * 3600 * 1000, to: now };
+        if (state.preset === "7d") return { from: now - 7 * 24 * 3600 * 1000, to: now };
+        if (state.preset === "30d") return { from: now - 30 * 24 * 3600 * 1000, to: now };
+        if (state.preset === "90d") return { from: now - 90 * 24 * 3600 * 1000, to: now };
+        const fromRaw = $("#fromDate").value;
+        const toRaw = $("#toDate").value;
+        const from = new Date(fromRaw + "T00:00:00+08:00").getTime();
+        const to = new Date(toRaw + "T23:59:59+08:00").getTime();
+        return { from, to };
+      }
+
+      function validateBounds() {
+        if (state.preset !== "custom") return null;
+        const fromRaw = $("#fromDate").value;
+        const toRaw = $("#toDate").value;
+        if (!fromRaw || !toRaw) return "请选择开始与结束日期";
+        const { from, to } = bounds();
+        if (from > to) return "开始时间不能晚于结束时间";
+        if (to - from > 90 * 24 * 3600 * 1000) return "单次最多查询 90 天，请缩短时间范围";
+        return null;
+      }
+
+      function filteredEvents() {
+        const { from, to } = bounds();
+        const actor = state.actor.trim().toLowerCase();
+        const q = state.q.trim().toLowerCase();
+        return events
+          .filter((e) => {
+            const t = new Date(e.created_at).getTime();
+            if (t < from || t > to) return false;
+            if (state.module && e.module !== state.module) return false;
+            if (state.action && e.action !== state.action) return false;
+            if (state.result && e.result !== state.result) return false;
+            if (state.severity && e.severity !== state.severity) return false;
+            if (state.targetType && e.target_type !== state.targetType) return false;
+            if (state.targetId && String(e.target_id) !== state.targetId) return false;
+            if (actor && !e.actor_name.toLowerCase().includes(actor)) return false;
+            if (q) {
+              const hay = [e.target_name, e.request_id, e.ip, e.actor_name].join(" ").toLowerCase();
+              if (!hay.includes(q)) return false;
+            }
+            return true;
+          })
+          .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+      }
+
+      function showFilterError(msg) {
+        const box = $("#filterError");
+        if (!msg) {
+          box.hidden = true;
+          return;
+        }
+        $("#filterErrorText").textContent = msg;
+        box.hidden = false;
+        icons();
+      }
+
+      function renderActionOptions() {
+        const select = $("#actionSelect");
+        const current = state.action;
+        const rows = Object.entries(ACTIONS).filter(([, spec]) => !state.module || spec.module === state.module);
+        select.innerHTML =
+          `<option value="">全部动作</option>` +
+          rows.map(([key, spec]) => `<option value="${esc(key)}">${esc(spec.label)}</option>`).join("");
+        if (rows.some(([key]) => key === current)) {
+          select.value = current;
+        } else {
+          state.action = "";
+          select.value = "";
+        }
+      }
+
+      function renderSkeleton() {
+        $("#auditRows").innerHTML = Array.from({ length: 6 })
+          .map(
+            () => `<tr class="skeleton-row">
+              <td><div class="sk" style="width: 92px"></div></td>
+              <td><div class="sk" style="width: 74px"></div></td>
+              <td><div class="sk" style="width: 180px"></div></td>
+              <td><div class="sk" style="width: 52px"></div></td>
+              <td><div class="sk" style="width: 64px"></div></td>
+              <td></td>
+            </tr>`,
+          )
+          .join("");
+        $("#auditCount").textContent = "加载中…";
+        $("#pageInfo").textContent = "— / —";
+        $("#prevBtn").disabled = true;
+        $("#nextBtn").disabled = true;
+      }
+
+      function syncFakeAddr(eventId) {
+        const params = new URLSearchParams();
+        params.set("range", state.preset);
+        if (state.preset === "custom") {
+          params.set("from", $("#fromDate").value);
+          params.set("to", $("#toDate").value);
+        }
+        if (state.module) params.set("module", state.module);
+        if (state.action) params.set("action", state.action);
+        if (state.result) params.set("result", state.result);
+        if (state.severity) params.set("severity", state.severity);
+        if (state.targetType) params.set("target_type", state.targetType);
+        if (state.targetId) params.set("target_id", state.targetId);
+        if (state.actor) params.set("actor", state.actor);
+        if (state.q) params.set("q", state.q);
+        if (state.page > 1) params.set("page", String(state.page));
+        if (eventId) params.set("event", String(eventId));
+        $("#fakeAddr").textContent = "/admin/audit?" + params.toString();
+      }
+
+      function renderTable() {
+        $("#exportBtn").disabled = state.identity !== "super_admin" || state.loading;
+        $("#refreshBtn").disabled = state.identity !== "super_admin" || state.loading;
+        if (state.identity === "admin") {
+          $("#fakeAddr").textContent = "/admin/audit";
+          return;
+        }
+        syncFakeAddr();
+        if (state.loading) {
+          renderSkeleton();
+          return;
+        }
+        const rows = filteredEvents();
+        const total = rows.length;
+        const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
+        if (state.page > pageCount) state.page = pageCount;
+        const pageRows = rows.slice((state.page - 1) * PAGE_SIZE, state.page * PAGE_SIZE);
+
+        if (state.error) {
+          $("#auditRows").innerHTML = `<tr><td colspan="6">
+            <div class="state">
+              <div class="state-icon"><i data-lucide="circle-alert"></i></div>
+              <b>查询失败</b>
+              <div>${esc(state.error.message)}</div>
+              <div class="muted mono" style="margin-top: 4px; font-size: 11px">request_id: ${esc(state.error.requestId)}</div>
+              <button class="btn btn-outline" id="retryBtn">重试</button>
+            </div></td></tr>`;
+          $("#auditCount").textContent = "—";
+          $("#pageInfo").textContent = "— / —";
+          $("#prevBtn").disabled = true;
+          $("#nextBtn").disabled = true;
+          $("#retryBtn")?.addEventListener("click", () => query());
+          icons();
+          return;
+        }
+
+        if (total === 0) {
+          $("#auditRows").innerHTML = `<tr><td colspan="6">
+            <div class="state">
+              <div class="state-icon"><i data-lucide="search"></i></div>
+              <b>没有符合条件的操作</b>
+              <div>最近 ${state.preset === "custom" ? "所选范围" : state.preset === "24h" ? "24 小时" : state.preset === "7d" ? "7 天" : state.preset === "30d" ? "30 天" : "90 天"}没有匹配的事件。</div>
+              <button class="btn btn-outline" id="clearFiltersBtn">清除筛选</button>
+            </div></td></tr>`;
+          $("#auditCount").textContent = "共 0 条";
+          $("#pageInfo").textContent = "1 / 1";
+          $("#prevBtn").disabled = true;
+          $("#nextBtn").disabled = true;
+          $("#clearFiltersBtn")?.addEventListener("click", resetFilters);
+          icons();
+          return;
+        }
+
+        $("#auditRows").innerHTML = pageRows
+          .map((e) => {
+            const spec = ACTIONS[e.action] || { label: e.action, severity: "info" };
+            const role = e.actor_role === "super_admin" ? "超级管理员" : e.actor_role === "admin" ? "管理员" : "用户";
+            const initial = (e.actor_name || "?").slice(0, 1).toUpperCase();
+            return `<tr class="data-row" tabindex="0" data-id="${e.id}">
+              <td class="time-cell" title="${esc(fmtTime(e.created_at))}">${esc(fmtShort(e.created_at))}</td>
+              <td>
+                <div class="actor-cell">
+                  <span class="avatar">${esc(initial)}</span>
+                  <div style="min-width: 0">
+                    <div class="name">${esc(e.actor_name || "系统")}</div>
+                    <div class="role">${esc(e.actor_role ? role : "未识别")}</div>
+                  </div>
+                </div>
+              </td>
+              <td>
+                <div class="action-cell">
+                  <span class="sev-dot ${esc(e.severity)}" title="${esc(SEVERITY[e.severity]?.label || e.severity)}"></span>
+                  <div style="min-width: 0">
+                    <span class="label">${esc(spec.label)}</span>
+                    <span class="target">${esc(e.target_name || "—")}</span>
+                  </div>
+                </div>
+              </td>
+              <td>
+                <span class="badge ${e.result === "success" ? "ok" : "fail"}">
+                  ${e.result === "success" ? "成功" : "失败"}
+                  ${e.result === "failure" ? ` · ${e.error_code}` : ""}
+                </span>
+              </td>
+              <td class="ip-cell">${esc(e.ip || "—")}</td>
+              <td class="chev"><i data-lucide="chevron-right"></i></td>
+            </tr>`;
+          })
+          .join("");
+
+        $("#auditCount").textContent = `共 ${total} 条 · 第 ${state.page} / ${pageCount} 页`;
+        $("#pageInfo").textContent = `${state.page} / ${pageCount}`;
+        $("#prevBtn").disabled = state.page <= 1;
+        $("#nextBtn").disabled = state.page >= pageCount;
+        $$("#auditRows tr.data-row").forEach((row) => {
+          row.addEventListener("click", () => openDetail(Number(row.dataset.id)));
+          row.addEventListener("keydown", (ev) => {
+            if (ev.key === "Enter" || ev.key === " ") {
+              ev.preventDefault();
+              openDetail(Number(row.dataset.id));
+            }
+          });
+        });
+        icons();
+      }
+
+      let loadSeq = 0;
+
+      function load(delay = 550) {
+        const err = validateBounds();
+        if (err) {
+          showFilterError(err);
+          return;
+        }
+        showFilterError("");
+        state.error = null;
+        state.loading = true;
+        const seq = ++loadSeq;
+        renderTable();
+        setTimeout(() => {
+          if (seq !== loadSeq) return;
+          state.loading = false;
+          state.lastUpdated = new Date();
+          const probe = `${state.q} ${state.actor}`.trim().toLowerCase();
+          if (probe.includes("error")) {
+            state.error = { message: "数据库暂不可用，请稍后重试。", requestId: "9e1c4d7a-2f6b-4a8d-b5e3-1c0f7a2d6b88" };
+          }
+          renderTable();
+          updateUpdatedAt();
+        }, delay);
+      }
+
+      function updateUpdatedAt() {
+        if (!state.lastUpdated) return;
+        $("#updatedAt").textContent = "更新于 " + state.lastUpdated.toLocaleTimeString("zh-CN", { hour12: false });
+      }
+
+      function query() {
+        state.page = 1;
+        load();
+      }
+
+      function resetFilters() {
+        state.preset = "7d";
+        state.actor = "";
+        state.module = "";
+        state.action = "";
+        state.result = "";
+        state.severity = "";
+        state.targetType = "";
+        state.targetId = "";
+        state.q = "";
+        state.page = 1;
+        $("#actorInput").value = "";
+        $("#moduleSelect").value = "";
+        $("#resultSelect").value = "";
+        $("#severitySelect").value = "";
+        $("#targetTypeSelect").value = "";
+        $("#targetIdInput").value = "";
+        $("#qInput").value = "";
+        $("#fromDate").value = "2026-12-03";
+        $("#toDate").value = "2026-12-10";
+        $$("#presetSeg button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.preset === "7d")));
+        $("#customRange").hidden = true;
+        renderActionOptions();
+        load();
+      }
+
+      let lastFocus = null;
+
+      function openDetail(id) {
+        const e = events.find((x) => x.id === id);
+        if (!e) {
+          toast("这条记录不存在或已被归档", "warn");
+          return;
+        }
+        lastFocus = document.activeElement;
+        const spec = ACTIONS[e.action] || { label: e.action, severity: "info" };
+        const diff = diffTable(e.before, e.after);
+        $("#drawerTitle").textContent = spec.label;
+        $("#drawerSub").innerHTML = `
+          <span>${esc(fmtTime(e.created_at))}</span>
+          <span>·</span>
+          <span>${esc(moduleLabel(e.module))}</span>
+          <span>·</span>
+          <span class="badge ${e.result === "success" ? "ok" : "fail"}">${e.result === "success" ? "成功" : "失败"}</span>
+          ${e.result === "failure" ? `<span class="tag t-bad">${esc(e.error_code)}</span>` : ""}
+        `;
+        $("#drawerBody").innerHTML = `
+          <div class="drawer-section">
+            <h3>基本信息</h3>
+            <dl class="kv">
+              <dt>事件 ID</dt><dd class="mono">#${e.id}</dd>
+              <dt>request_id</dt>
+              <dd><div class="copy-line"><code>${esc(e.request_id || "旧记录无此字段")}</code><button class="btn" data-copy="${esc(e.request_id)}" aria-label="复制 request_id"><i data-lucide="copy"></i></button></div></dd>
+              <dt>模块</dt><dd>${esc(moduleLabel(e.module))} <span class="muted mono">(${esc(e.module)})</span></dd>
+              <dt>动作</dt><dd><span class="mono">${esc(e.action)}</span></dd>
+            </dl>
+          </div>
+          <div class="drawer-section">
+            <h3>操作者与来源</h3>
+            <dl class="kv">
+              <dt>操作者</dt><dd>${esc(e.actor_name || "系统")} <span class="muted">(${esc(e.actor_role || "未识别")})</span></dd>
+              <dt>用户 ID</dt><dd class="mono">${e.actor_id || "—"}</dd>
+              <dt>来源 IP</dt><dd class="mono">${esc(e.ip || "—")}</dd>
+              <dt>User-Agent</dt><dd class="muted" style="font-size: 11.5px">${esc(e.user_agent || "旧记录无此字段")}</dd>
+            </dl>
+          </div>
+          <div class="drawer-section">
+            <h3>对象与结果</h3>
+            <dl class="kv">
+              <dt>对象</dt><dd>${esc(e.target_name || "—")} <span class="muted mono">(${esc(e.target_type)} #${e.target_id || "—"})</span></dd>
+              <dt>结果</dt><dd><span class="badge ${e.result === "success" ? "ok" : "fail"}">${e.result === "success" ? "成功" : `失败 · ${e.error_code}`}</span>${e.error_msg ? `<div class="muted" style="font-size: 11.5px; margin-top: 3px">${esc(e.error_msg)}</div>` : ""}</dd>
+              <dt>严重级</dt><dd><span class="tag ${e.severity === "critical" ? "t-bad" : e.severity === "warning" ? "t-warn" : "t-mute"}">${esc(SEVERITY[e.severity]?.label || e.severity)}</span></dd>
+            </dl>
+          </div>
+          <div class="drawer-section">
+            <h3>变更前后</h3>
+            ${diff}
+          </div>
+          <div class="drawer-section">
+            <h3>附加信息（detail）</h3>
+            <div class="json">${esc(JSON.stringify(e.detail || {}, null, 2))}</div>
+          </div>
+          <div class="drawer-note">
+            设计：详情只读；before/after 只展示白名单字段。供应商 API Key 只显示「已更新」，永不显示明文。旧记录缺失的字段如实标「旧记录」，不伪造。
+          </div>
+        `;
+        $("#overlay").hidden = false;
+        $("#drawer").hidden = false;
+        icons();
+        $$("#drawerBody [data-copy]").forEach((btn) =>
+          btn.addEventListener("click", () => {
+            copyText(btn.dataset.copy || "");
+          }),
+        );
+        syncFakeAddr(e.id);
+        $("#drawerClose").focus();
+      }
+
+      function closeDetail() {
+        $("#overlay").hidden = true;
+        $("#drawer").hidden = true;
+        syncFakeAddr();
+        if (lastFocus && document.contains(lastFocus)) lastFocus.focus();
+      }
+
+      function copyText(text) {
+        if (!text) {
+          toast("没有可复制的内容", "warn");
+          return;
+        }
+        if (navigator.clipboard?.writeText) {
+          navigator.clipboard.writeText(text).then(
+            () => toast("已复制", "ok"),
+            () => toast("复制失败，请手动选择", "warn"),
+          );
+        } else {
+          toast("浏览器不支持自动复制", "warn");
+        }
+      }
+
+      function diffTable(before, after) {
+        if (!before && !after) {
+          return `<div class="muted" style="font-size: 12.5px">该动作没有字段级变更；详情见附加信息。</div>`;
+        }
+        const keys = Array.from(new Set([...Object.keys(before || {}), ...Object.keys(after || {})]));
+        const rows = keys
+          .map((key) => {
+            const oldVal = before ? before[key] : undefined;
+            const newVal = after ? after[key] : undefined;
+            const oldText = oldVal === undefined ? "—" : key === "api_key" ? "已更新" : String(oldVal);
+            const newText = newVal === undefined ? "—" : key === "api_key" ? "已更新" : String(newVal);
+            const changed = oldText !== newText;
+            return `<tr>
+              <td class="field-name mono">${esc(key)}</td>
+              <td class="${changed ? "old" : "same"}">${esc(oldText)}</td>
+              <td class="${changed ? "new" : "same"}">${esc(newText)}</td>
+            </tr>`;
+          })
+          .join("");
+        return `<table class="diff"><thead><tr><th>字段</th><th>变更前</th><th>变更后</th></tr></thead><tbody>${rows}</tbody></table>`;
+      }
+
+      function csvCell(value) {
+        let s = String(value ?? "");
+        if (/^[=+\-@]/.test(s)) s = "'" + s;
+        return '"' + s.replace(/"/g, '""') + '"';
+      }
+
+      function openExportConfirm() {
+        if (state.identity !== "super_admin") {
+          toast("仅超级管理员可以导出（10003）", "bad");
+          return;
+        }
+        const err = validateBounds();
+        if (err) {
+          showFilterError(err);
+          toast(err, "warn");
+          return;
+        }
+        showFilterError("");
+        $("#exportOverlay").hidden = false;
+        $("#exportDialog").hidden = false;
+        icons();
+        $("#exportConfirm").focus();
+      }
+
+      function closeExportConfirm() {
+        const wasOpen = !$("#exportDialog").hidden;
+        $("#exportOverlay").hidden = true;
+        $("#exportDialog").hidden = true;
+        if (wasOpen) $("#exportBtn").focus();
+      }
+
+      function doExport() {
+        closeExportConfirm();
+        if (state.identity !== "super_admin") {
+          toast("仅超级管理员可以导出（10003）", "bad");
+          return;
+        }
+        const err = validateBounds();
+        if (err) {
+          showFilterError(err);
+          toast(err, "warn");
+          return;
+        }
+        showFilterError("");
+        const wideOpen = state.preset === "90d" && !state.actor && !state.module && !state.action && !state.result && !state.severity && !state.targetType && !state.targetId && !state.q;
+        if (wideOpen) {
+          const msg = "导出失败（10010）：结果超过 5000 条，请缩小时间范围或增加筛选。";
+          showFilterError(msg);
+          toast(msg, "bad");
+          return;
+        }
+        const rows = filteredEvents();
+        if (rows.length === 0) {
+          toast("当前没有可导出的记录", "warn");
+          return;
+        }
+        const header = ["时间", "操作者", "角色", "模块", "动作", "对象类型", "对象", "结果", "错误码", "IP", "request_id", "变更前", "变更后", "摘要"];
+        const lines = [header.map(csvCell).join(",")];
+        rows.forEach((e) => {
+          const spec = ACTIONS[e.action] || { label: e.action };
+          lines.push(
+            [
+              fmtTime(e.created_at),
+              e.actor_name,
+              e.actor_role,
+              moduleLabel(e.module),
+              spec.label,
+              e.target_type,
+              e.target_name,
+              e.result === "success" ? "成功" : "失败",
+              e.error_code || "",
+              e.ip,
+              e.request_id,
+              e.before ? JSON.stringify(e.before) : "",
+              e.after ? JSON.stringify(e.after) : "",
+              JSON.stringify(e.detail || {}),
+            ]
+              .map(csvCell)
+              .join(","),
+          );
+        });
+        const csv = "\ufeff" + lines.join("\r\n");
+        const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "audit-20261210-1505.csv";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+        // 导出本身写一条审计（示意）
+        const actor = state.identity === "super_admin" ? "zhang" : "li";
+        events.unshift({
+          id: exportEventId++,
+          created_at: new Date(DEMO_NOW.getTime() - 60000).toISOString(),
+          actor_id: state.identity === "super_admin" ? 3 : 4,
+          actor_name: actor,
+          actor_role: state.identity,
+          module: "audit",
+          action: "audit.export",
+          severity: "warning",
+          target_type: "audit",
+          target_id: 0,
+          target_name: "操作审计",
+          result: "success",
+          error_code: 0,
+          error_msg: "",
+          ip: "10.0.0.8",
+          user_agent: navigator.userAgent,
+          request_id: "export-" + Math.random().toString(16).slice(2, 10),
+          detail: { filters: { preset: state.preset, module: state.module, result: state.result, q: state.q }, rows: rows.length },
+          before: null,
+          after: null,
+        });
+        toast(`已导出 ${rows.length} 条；审计日志新增一条导出记录`, "ok");
+        load(0);
+      }
+
+      function setIdentity(value) {
+        state.identity = value;
+        closeDetail();
+        closeExportConfirm();
+        const isSuper = value === "super_admin";
+        $("#auditView").hidden = !isSuper;
+        $("#deniedView").hidden = isSuper;
+        $("#navAudit").hidden = !isSuper;
+        $("#auditRoleTag").hidden = !isSuper;
+        $("#exportBtn").disabled = !isSuper;
+        $("#refreshBtn").disabled = !isSuper;
+        $("#sideUserName").textContent = isSuper ? "zhang" : "li";
+        $("#sideUserRole").textContent = isSuper ? "超级管理员" : "管理员";
+        if (!isSuper) {
+          $("#fakeAddr").textContent = "/admin/audit";
+        } else {
+          renderTable();
+        }
+        icons();
+      }
+
+      /* ---------- 事件绑定 ---------- */
+      $$("#presetSeg button").forEach((btn) =>
+        btn.addEventListener("click", () => {
+          state.preset = btn.dataset.preset;
+          $$("#presetSeg button").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+          $("#customRange").hidden = state.preset !== "custom";
+          query();
+        }),
+      );
+      $("#moduleSelect").addEventListener("change", (e) => {
+        state.module = e.target.value;
+        renderActionOptions();
+        query();
+      });
+      $("#actionSelect").addEventListener("change", (e) => {
+        state.action = e.target.value;
+        query();
+      });
+      $("#resultSelect").addEventListener("change", (e) => {
+        state.result = e.target.value;
+        query();
+      });
+      $("#severitySelect").addEventListener("change", (e) => {
+        state.severity = e.target.value;
+        query();
+      });
+      $("#targetTypeSelect").addEventListener("change", (e) => {
+        state.targetType = e.target.value;
+        query();
+      });
+      $("#targetIdInput").addEventListener("input", (e) => {
+        state.targetId = e.target.value.trim();
+      });
+      $("#targetIdInput").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          state.targetId = e.target.value.trim();
+          query();
+        }
+      });
+      $("#actorInput").addEventListener("input", (e) => {
+        state.actor = e.target.value;
+      });
+      $("#actorInput").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          state.actor = e.target.value;
+          query();
+        }
+      });
+      $("#qInput").addEventListener("input", (e) => {
+        state.q = e.target.value;
+      });
+      $("#qInput").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          state.q = e.target.value;
+          query();
+        }
+      });
+      $("#queryBtn").addEventListener("click", () => {
+        state.actor = $("#actorInput").value;
+        state.q = $("#qInput").value;
+        query();
+      });
+      $("#resetBtn").addEventListener("click", resetFilters);
+      $("#refreshBtn").addEventListener("click", () => {
+        state.actor = $("#actorInput").value;
+        state.q = $("#qInput").value;
+        load(450);
+      });
+      $("#exportBtn").addEventListener("click", openExportConfirm);
+      $("#exportCancel").addEventListener("click", closeExportConfirm);
+      $("#exportOverlay").addEventListener("click", closeExportConfirm);
+      $("#exportConfirm").addEventListener("click", doExport);
+      $("#prevBtn").addEventListener("click", () => {
+        if (state.page > 1) {
+          state.page--;
+          renderTable();
+        }
+      });
+      $("#nextBtn").addEventListener("click", () => {
+        const pageCount = Math.max(1, Math.ceil(filteredEvents().length / PAGE_SIZE));
+        if (state.page < pageCount) {
+          state.page++;
+          renderTable();
+        }
+      });
+      $("#moreBtn").addEventListener("click", () => {
+        const row = $("#moreRow");
+        row.hidden = !row.hidden;
+        $("#moreBtn").setAttribute("aria-expanded", String(!row.hidden));
+      });
+      $("#identity").addEventListener("change", (e) => setIdentity(e.target.value));
+      $("#backSuperBtn").addEventListener("click", () => {
+        $("#identity").value = "super_admin";
+        setIdentity("super_admin");
+      });
+      $("#drawerClose").addEventListener("click", closeDetail);
+      $("#overlay").addEventListener("click", closeDetail);
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          closeDetail();
+          closeExportConfirm();
+        }
+      });
+
+      /* ---------- 初始化 ---------- */
+      renderActionOptions();
+      renderDemo();
+      renderTable();
+      updateUpdatedAt();
+      icons();
+    </script>
+  </body>
+</html>

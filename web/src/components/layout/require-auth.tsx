@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Navigate, useLocation } from "react-router";
 
+import { Skeleton } from "@/components/ui/skeleton";
 import { useAuthStore } from "@/stores/auth";
 
 /**
@@ -12,10 +13,23 @@ import { useAuthStore } from "@/stores/auth";
  */
 export function RequireAuth({ children }: { children: ReactNode }) {
   const token = useAuthStore((state) => state.token);
+  const user = useAuthStore((state) => state.user);
   const { pathname } = useLocation();
 
   if (!token) {
     return <Navigate to={`/login?next=${encodeURIComponent(pathname)}`} replace />;
+  }
+  // 刷新后资料还没回来：先给骨架，避免把「未加载」误判成「不需要改密」。
+  if (!user) {
+    return (
+      <div className="flex flex-col gap-3" aria-busy="true">
+        <Skeleton className="h-6 w-40" />
+        <Skeleton className="h-24 w-full" />
+      </div>
+    );
+  }
+  if (user.must_change_password && pathname !== "/set-password") {
+    return <Navigate to="/set-password" replace />;
   }
   return children;
 }

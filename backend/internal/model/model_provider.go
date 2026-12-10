@@ -4,7 +4,8 @@ import "time"
 
 // Provider 是 模型供应商配置。
 //
-// API Key 只存密文，JSON 不返回；接口层用 HasAPIKey 告诉前端「是否已配置」。
+// API Key 只存密文，JSON 不返回完整明文；接口层用 HasAPIKey 告诉前端「是否已配置」，
+// 用 APIKeyMasked 提供脱敏回显。
 type Provider struct {
 	BaseModel
 	// Name 是供应商配置名称，全局唯一。
@@ -25,10 +26,16 @@ type Provider struct {
 	// 不加 gorm default 标签：false 是零值，带 default 时 GORM 会用默认值覆盖，
 	// 导致「新增时选择停用」被写成 true。库表的 DEFAULT TRUE 由迁移负责。
 	Enabled bool `gorm:"comment:是否启用" json:"enabled"`
+	// SortOrder 是管理端展示顺序，越小越靠前；新增配置取当前最大值 + 1。
+	SortOrder int `gorm:"column:sort_order;not null;default:0;comment:展示顺序" json:"sort_order"`
 	// LastSyncedAt 是最近一次模型同步完成时间；从未同步时为 nil。
 	LastSyncedAt *time.Time `gorm:"comment:最近一次模型同步时间" json:"last_synced_at,omitempty"`
 	// HasAPIKey 是接口层计算字段，不落库。
 	HasAPIKey bool `gorm:"-" json:"has_api_key"`
+	// APIKeyMasked 是密钥的脱敏提示（前 4 位 + **** + 后 4 位；短密钥整体打码），不落库。
+	//
+	// 只用于管理端回显，完整明文永远不返回前端。
+	APIKeyMasked string `gorm:"-" json:"api_key_masked"`
 	// ModelCount 是模型总数，接口层计算，不落库。
 	ModelCount int64 `gorm:"-" json:"model_count"`
 	// EnabledModelCount 是已开放模型数，接口层计算，不落库。
@@ -64,6 +71,12 @@ type UpdateModelProviderReq struct {
 	APIKey *string `json:"api_key" label:"API Key"`
 	// Enabled 表示是否启用。
 	Enabled *bool `json:"enabled" label:"启用"`
+}
+
+// ReorderModelProviderReq 是供应商展示顺序请求。
+type ReorderModelProviderReq struct {
+	// IDs 是按目标顺序排列的供应商 ID，必须与现有配置一一对应。
+	IDs []uint64 `json:"ids" label:"供应商 ID 列表"`
 }
 
 // TestResult 是供应商测试结果；部分成功也返回，由界面展示每一步。

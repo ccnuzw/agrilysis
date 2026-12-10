@@ -1,0 +1,1638 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>用户管理升级 · 演示</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+    <style>
+      :root {
+        --radius: 0.625rem;
+        --background: 0 0% 100%;
+        --foreground: 240 10% 3.9%;
+        --card: 0 0% 100%;
+        --muted: 240 4.8% 95.9%;
+        --muted-foreground: 240 3.8% 46.1%;
+        --primary: 240 5.9% 10%;
+        --primary-foreground: 0 0% 98%;
+        --accent: 240 4.8% 95.9%;
+        --border: 240 5.9% 90%;
+        --ok: 5 150 105;
+        --bad: 220 38 38;
+        --warn: 180 83 9;
+        --info: 2 132 199;
+        --violet: 124 58 237;
+        color-scheme: light;
+      }
+      .dark {
+        --background: 240 10% 3.9%;
+        --foreground: 0 0% 98%;
+        --card: 240 10% 5.5%;
+        --muted: 240 3.7% 15.9%;
+        --muted-foreground: 240 5% 64.9%;
+        --primary: 0 0% 98%;
+        --primary-foreground: 240 5.9% 10%;
+        --accent: 240 3.7% 15.9%;
+        --border: 240 3.7% 17%;
+        --ok: 52 211 153;
+        --bad: 248 113 113;
+        --warn: 251 191 36;
+        --info: 56 189 248;
+        --violet: 167 139 250;
+        color-scheme: dark;
+      }
+      * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; }
+      body {
+        margin: 0;
+        font-family: Geist, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+        background: hsl(var(--background));
+        color: hsl(var(--foreground));
+        -webkit-font-smoothing: antialiased;
+        line-height: 1.55;
+      }
+      code, .mono { font-family: "Geist Mono", "SF Mono", Consolas, monospace; }
+      code { font-size: 0.92em; background: hsl(var(--muted)); padding: 1px 5px; border-radius: 5px; }
+      [data-lucide] { width: 1em; height: 1em; flex: none; }
+      h1, h2, h3, h4, p { margin: 0; }
+      button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
+      table { border-collapse: collapse; width: 100%; }
+      th { font-weight: 500; text-align: left; }
+      [hidden] { display: none !important; }
+      .muted { color: hsl(var(--muted-foreground)); }
+      .row { display: flex; align-items: center; gap: 8px; }
+      .wrapflex { flex-wrap: wrap; }
+      .spacer { margin-left: auto; }
+      .top {
+        position: sticky; top: 0; z-index: 30;
+        background: hsl(var(--background) / 0.92);
+        backdrop-filter: blur(8px);
+        border-bottom: 1px solid hsl(var(--border));
+      }
+      .top-in { max-width: 1160px; margin: 0 auto; padding: 0 20px; display: flex; align-items: center; gap: 16px; height: 56px; }
+      .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; white-space: nowrap; }
+      .logo { width: 28px; height: 28px; border-radius: 8px; background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); display: grid; place-items: center; }
+      .tabs { display: flex; gap: 2px; margin-left: 8px; overflow-x: auto; }
+      .tab {
+        height: 32px; padding: 0 12px; border-radius: 8px; font-size: 13px; font-weight: 500;
+        color: hsl(var(--muted-foreground)); white-space: nowrap; display: inline-flex; align-items: center; gap: 6px;
+        transition: background 0.15s, color 0.15s;
+      }
+      .tab:hover { background: hsl(var(--accent)); color: hsl(var(--foreground)); }
+      .tab[aria-selected="true"] { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); }
+      .btn { height: 32px; padding: 0 10px; border-radius: 8px; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; }
+      .btn:hover { background: hsl(var(--accent)); }
+      .btn-primary { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); }
+      .btn-primary:hover { background: hsl(var(--primary) / 0.9); }
+      .btn-outline { border: 1px solid hsl(var(--border)); }
+      .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+      .switch { width: 34px; height: 20px; border-radius: 999px; background: hsl(var(--border)); position: relative; transition: background 0.15s; }
+      .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform 0.15s; }
+      .switch[aria-checked="true"] { background: rgb(var(--violet)); }
+      .switch[aria-checked="true"]::after { transform: translateX(14px); }
+      .wrap { max-width: 1160px; margin: 0 auto; padding: 32px 20px 80px; }
+      .h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
+      .lead { margin-top: 10px; max-width: 820px; font-size: 15px; color: hsl(var(--muted-foreground)); }
+      .lead b { color: hsl(var(--foreground)); }
+      .sec { margin-top: 36px; }
+      .sec > h2 { font-size: 18px; font-weight: 600; }
+      .sec > .sub { margin: 4px 0 14px; max-width: 820px; font-size: 13.5px; color: hsl(var(--muted-foreground)); }
+      .card { border: 1px solid hsl(var(--border)); background: hsl(var(--card)); border-radius: var(--radius); padding: 16px; }
+      .grid { display: grid; gap: 12px; }
+      .g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      @media (max-width: 820px) { .g2, .g3 { grid-template-columns: 1fr; } .top-in { padding: 0 12px; } .wrap { padding: 24px 16px 64px; } }
+      ul.list { margin: 0; padding-left: 18px; font-size: 13.5px; }
+      .tag { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 999px; font-size: 11.5px; font-weight: 500; }
+      .t-ok { background: rgb(var(--ok) / 0.12); color: rgb(var(--ok)); }
+      .t-bad { background: rgb(var(--bad) / 0.12); color: rgb(var(--bad)); }
+      .t-warn { background: rgb(var(--warn) / 0.12); color: rgb(var(--warn)); }
+      .t-info { background: rgb(var(--info) / 0.12); color: rgb(var(--info)); }
+      .t-mute { background: hsl(var(--muted)); color: hsl(var(--muted-foreground)); }
+      .callout { display: flex; gap: 10px; padding: 12px 14px; border-radius: var(--radius); font-size: 13.5px; border: 1px solid; }
+      .callout > i { margin-top: 3px; }
+      .c-info { background: rgb(var(--info) / 0.07); border-color: rgb(var(--info) / 0.3); }
+      .c-info > i { color: rgb(var(--info)); }
+      .c-warn { background: rgb(var(--warn) / 0.07); border-color: rgb(var(--warn) / 0.3); }
+      .c-warn > i { color: rgb(var(--warn)); }
+      .c-bad { background: rgb(var(--bad) / 0.07); border-color: rgb(var(--bad) / 0.3); }
+      .c-bad > i { color: rgb(var(--bad)); }
+      .c-ok { background: rgb(var(--ok) / 0.07); border-color: rgb(var(--ok) / 0.3); }
+      .c-ok > i { color: rgb(var(--ok)); }
+      .flow { display: flex; align-items: stretch; gap: 6px; flex-wrap: wrap; padding: 14px; border-radius: var(--radius); }
+      .flow .node { flex: 1 1 140px; border: 1px solid hsl(var(--border)); background: hsl(var(--card)); border-radius: 10px; padding: 10px 12px; font-size: 12.5px; }
+      .flow .node b { display: block; font-size: 13px; margin-bottom: 2px; }
+      .flow .node.hl { border-color: hsl(var(--primary)); box-shadow: 0 0 0 1px hsl(var(--primary)); }
+      .flow .arrow { display: grid; place-items: center; color: hsl(var(--muted-foreground)); }
+      .cmp-wrap { overflow-x: auto; border: 1px solid hsl(var(--border)); border-radius: var(--radius); }
+      .cmp th, .cmp td { padding: 9px 12px; font-size: 13px; vertical-align: top; border-bottom: 1px solid hsl(var(--border)); }
+      .cmp tr:last-child th, .cmp tr:last-child td { border-bottom: 0; }
+      .cmp thead th { background: hsl(var(--muted)); font-size: 12.5px; white-space: nowrap; }
+      .cmp tbody th { width: 120px; color: hsl(var(--muted-foreground)); font-weight: 500; }
+      .cmp .y { color: rgb(var(--ok)); }
+      .cmp .m { color: rgb(var(--warn)); }
+      .cmp .m b, .cmp .m { font-weight: 500; }
+      .steps { list-style: none; counter-reset: s; display: grid; gap: 12px; }
+      .steps li { counter-increment: s; position: relative; padding-left: 32px; font-size: 13.5px; }
+      .steps li::before {
+        content: counter(s); position: absolute; left: 0; top: 0; width: 22px; height: 22px; border-radius: 50%;
+        background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); display: grid; place-items: center; font-size: 12px; font-weight: 600;
+      }
+      .steps li small { display: block; color: hsl(var(--muted-foreground)); font-size: 12.5px; }
+      .codeblock { background: hsl(var(--muted)); border-radius: var(--radius); padding: 14px; font-family: "Geist Mono", "SF Mono", Consolas, monospace; font-size: 12.5px; overflow-x: auto; }
+      .frame { border: 1px solid hsl(var(--border)); border-radius: 12px; overflow: hidden; background: hsl(var(--background)); }
+      .frame-bar { display: flex; align-items: center; gap: 6px; padding: 8px 12px; background: hsl(var(--muted)); font-size: 12px; color: hsl(var(--muted-foreground)); }
+      .dot { width: 9px; height: 9px; border-radius: 50%; background: hsl(var(--border)); }
+      .proto { min-height: 360px; position: relative; }
+      .note { outline: 1.5px dashed rgb(var(--violet)); outline-offset: 3px; position: relative; }
+      .note-txt { display: none; margin-top: 6px; font-size: 11.5px; line-height: 1.5; color: rgb(var(--violet)); }
+      .show-notes .note-txt { display: block; }
+      body:not(.show-notes) .note { outline: none; }
+      .toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); z-index: 60; pointer-events: none; }
+      .toast > div { display: flex; align-items: center; gap: 8px; border: 1px solid hsl(var(--border)); background: hsl(var(--card)); border-radius: 10px; padding: 10px 14px; font-size: 13px; box-shadow: 0 8px 24px rgb(0 0 0 / 0.12); }
+
+      /* ---- 原型内部 ---- */
+      .proto { background: hsl(var(--muted) / 0.35); font-size: 13px; }
+      .p-shell { display: grid; grid-template-columns: 168px minmax(0, 1fr); min-height: 560px; }
+      .p-side { border-right: 1px solid hsl(var(--border)); background: hsl(var(--card)); padding: 12px 10px; display: flex; flex-direction: column; gap: 4px; }
+      .p-brand { font-weight: 700; font-size: 13px; padding: 4px 8px 10px; }
+      .p-nav { text-align: left; padding: 7px 9px; border-radius: 8px; font-size: 12.5px; color: hsl(var(--muted-foreground)); display: flex; align-items: center; gap: 7px; }
+      .p-nav:hover { background: hsl(var(--accent)); color: hsl(var(--foreground)); }
+      .p-nav.on { background: hsl(var(--accent)); color: hsl(var(--foreground)); font-weight: 500; }
+      .p-main { padding: 16px; min-width: 0; }
+      .p-title { font-size: 16px; font-weight: 600; }
+      .p-sub { color: hsl(var(--muted-foreground)); font-size: 12px; margin-top: 2px; }
+      .p-card { background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: 10px; padding: 14px; }
+      .p-auth { max-width: 360px; margin: 26px auto; }
+      .p-auth h3 { font-size: 15px; }
+      .p-auth .p-card { margin-top: 0; }
+      .p-field { display: grid; gap: 5px; margin-top: 11px; }
+      .p-field > span { font-size: 12px; color: hsl(var(--muted-foreground)); }
+      .p-input, .p-select {
+        width: 100%; height: 32px; border-radius: 8px; border: 1px solid hsl(var(--border));
+        background: hsl(var(--background)); color: inherit; font: inherit; font-size: 12.5px; padding: 0 9px;
+      }
+      .p-input:focus, .p-select:focus { outline: 2px solid hsl(var(--primary) / 0.25); border-color: hsl(var(--primary)); }
+      .pbtn { height: 30px; padding: 0 11px; border-radius: 8px; border: 1px solid transparent; display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 500; background: hsl(var(--muted)); }
+      .pbtn:hover { filter: brightness(0.97); }
+      .pbtn.primary { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); }
+      .pbtn.outline { border-color: hsl(var(--border)); background: hsl(var(--card)); }
+      .pbtn.danger { background: rgb(var(--bad)); color: #fff; }
+      .pbtn:disabled { opacity: 0.45; cursor: not-allowed; }
+      .p-err { color: rgb(var(--bad)); font-size: 12px; margin-top: 8px; }
+      .p-hint { color: hsl(var(--muted-foreground)); font-size: 11.5px; line-height: 1.5; }
+      .p-tabs { display: flex; gap: 2px; background: hsl(var(--muted)); border-radius: 8px; padding: 2px; margin-top: 12px; }
+      .p-tabs button { flex: 1; height: 27px; border-radius: 6px; font-size: 12px; color: hsl(var(--muted-foreground)); }
+      .p-tabs button.on { background: hsl(var(--card)); color: hsl(var(--foreground)); box-shadow: 0 1px 2px rgb(0 0 0 / 0.06); }
+      .p-badge { display: inline-flex; align-items: center; height: 19px; padding: 0 7px; border-radius: 999px; font-size: 11px; font-weight: 500; white-space: nowrap; }
+      .b-super { background: rgb(var(--warn) / 0.14); color: rgb(var(--warn)); }
+      .b-admin { background: rgb(var(--info) / 0.14); color: rgb(var(--info)); }
+      .b-user { background: hsl(var(--muted)); color: hsl(var(--muted-foreground)); }
+      .b-ok { background: rgb(var(--ok) / 0.12); color: rgb(var(--ok)); }
+      .b-warn { background: rgb(var(--warn) / 0.14); color: rgb(var(--warn)); }
+      .b-bad { background: rgb(var(--bad) / 0.12); color: rgb(var(--bad)); }
+      .p-admin { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 12px; }
+      .p-list { background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: 10px; padding: 10px; }
+      .p-list-head { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+      .p-filter { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0; }
+      .p-filter button { height: 24px; padding: 0 8px; border-radius: 999px; background: hsl(var(--muted)); color: hsl(var(--muted-foreground)); font-size: 11.5px; }
+      .p-filter button.on { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); }
+      .p-user { width: 100%; text-align: left; border-radius: 8px; padding: 8px; display: grid; gap: 3px; border: 1px solid transparent; }
+      .p-user:hover { background: hsl(var(--accent) / 0.6); }
+      .p-user.on { border-color: hsl(var(--primary) / 0.35); background: hsl(var(--accent) / 0.55); }
+      .p-user .u1 { display: flex; align-items: center; gap: 5px; min-width: 0; }
+      .p-user .u1 b { font-size: 12.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .p-user .u2 { display: flex; align-items: center; gap: 5px; font-size: 11px; color: hsl(var(--muted-foreground)); }
+      .p-detail { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+      .p-dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-top: 10px; }
+      .p-dl > div { background: hsl(var(--muted) / 0.6); border-radius: 8px; padding: 7px 9px; display: flex; justify-content: space-between; gap: 8px; font-size: 12px; }
+      .p-dl dt { color: hsl(var(--muted-foreground)); }
+      .p-dl dd { margin: 0; text-align: right; min-width: 0; overflow-wrap: anywhere; }
+      .p-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+      .p-audit { display: grid; gap: 8px; margin-top: 8px; }
+      .p-audit-item { display: grid; grid-template-columns: 8px minmax(0, 1fr); gap: 8px; font-size: 12px; }
+      .p-audit-item .bullet { width: 7px; height: 7px; margin-top: 5px; border-radius: 50%; background: hsl(var(--border)); }
+      .p-audit-item b { font-weight: 500; }
+      .p-audit-item small { color: hsl(var(--muted-foreground)); display: block; font-size: 11px; margin-top: 1px; }
+      .p-empty { text-align: center; color: hsl(var(--muted-foreground)); font-size: 12px; padding: 28px 10px; }
+      .p-dialog-wrap { position: absolute; inset: 0; background: rgb(0 0 0 / 0.32); display: grid; place-items: center; padding: 18px; z-index: 10; }
+      .p-dialog { width: min(380px, 100%); background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: 12px; padding: 16px; box-shadow: 0 18px 40px rgb(0 0 0 / 0.18); }
+      .p-dialog h4 { font-size: 14px; }
+      .p-dialog p { font-size: 12.5px; color: hsl(var(--muted-foreground)); margin-top: 5px; }
+      .p-dialog .p-actions { justify-content: flex-end; margin-top: 14px; }
+      .p-temp { font-family: "Geist Mono", monospace; font-size: 15px; letter-spacing: 0.04em; background: hsl(var(--muted)); border-radius: 8px; padding: 9px 11px; margin-top: 9px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+      .p-banner { display: flex; gap: 8px; border: 1px solid rgb(var(--warn) / 0.35); background: rgb(var(--warn) / 0.08); border-radius: 8px; padding: 9px 11px; font-size: 12px; margin-bottom: 10px; }
+      .p-banner i { color: rgb(var(--warn)); margin-top: 2px; }
+      .p-crumb { font-size: 12px; color: hsl(var(--muted-foreground)); margin-bottom: 6px; }
+      .p-split { display: flex; gap: 8px; align-items: center; }
+      .p-small { font-size: 11.5px; color: hsl(var(--muted-foreground)); }
+      .p-role-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 10px; font-size: 12px; }
+      .p-table-wrap { overflow-x: auto; }
+      .p-thead, .p-trow { display: grid; grid-template-columns: minmax(0, 1fr) 110px 90px 150px 170px; gap: 10px; align-items: center; min-width: 700px; }
+      .p-thead { padding: 7px 8px; border-bottom: 1px solid hsl(var(--border)); font-size: 11px; color: hsl(var(--muted-foreground)); }
+      .p-trow { padding: 9px 8px; border-bottom: 1px solid hsl(var(--border) / 0.6); font-size: 12px; cursor: pointer; text-align: left; width: 100%; }
+      .p-trow:last-child { border-bottom: 0; }
+      .p-trow:hover { background: hsl(var(--accent) / 0.45); }
+      .p-trow.pending { background: rgb(var(--warn) / 0.06); }
+      .c-account { display: grid; gap: 1px; min-width: 0; }
+      .c-account b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .p-avatar { width: 42px; height: 42px; border-radius: 50%; background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); display: grid; place-items: center; font-weight: 600; font-size: 17px; flex: none; }
+      .p-detail-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 12px; align-items: start; }
+      .p-userbox { position: relative; }
+      .p-menu-btn { width: 24px; height: 24px; border-radius: 6px; display: grid; place-items: center; color: hsl(var(--muted-foreground)); flex: none; }
+      .p-menu-btn:hover { background: hsl(var(--accent)); color: hsl(var(--foreground)); }
+      .p-menu { position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: 10px; padding: 4px; box-shadow: 0 12px 30px rgb(0 0 0 / 0.16); z-index: 12; }
+      .p-menu-item { display: flex; align-items: center; gap: 7px; width: 100%; padding: 7px 8px; border-radius: 7px; font-size: 12.5px; text-align: left; }
+      .p-menu-item:hover { background: hsl(var(--accent)); }
+      .p-menu-item.danger { color: rgb(var(--bad)); }
+      .p-menu-item.danger:hover { background: rgb(var(--bad) / 0.08); }
+      .p-menu-backdrop { position: fixed; inset: 0; z-index: 11; }
+      .p-danger { border-color: rgb(var(--bad) / 0.35); }
+      .p-danger b { color: rgb(var(--bad)); }
+      .p-cap { display: grid; gap: 5px; margin-top: 8px; font-size: 12px; }
+      .p-cap div { display: grid; grid-template-columns: 82px minmax(0, 1fr); gap: 8px; }
+      .p-cap span:first-child { color: hsl(var(--muted-foreground)); }
+      .p-avatar.sm { width: 30px; height: 30px; font-size: 13px; }
+      .p-avatar.lg { width: 48px; height: 48px; font-size: 19px; }
+      .p-account { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-radius: 10px; text-align: left; width: 100%; }
+      .p-account:hover { background: hsl(var(--accent)); }
+      .p-account.on { background: hsl(var(--accent)); }
+      .p-acc-text { display: grid; min-width: 0; flex: 1; }
+      .p-acc-text b { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .p-acc-text span { font-size: 10.5px; color: hsl(var(--muted-foreground)); }
+      .p-profile-grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 12px; align-items: start; }
+      @media (max-width: 1024px) { .p-profile-grid { grid-template-columns: 1fr; } }
+      @media (max-width: 900px) { .p-detail-grid { grid-template-columns: 1fr; } }
+      @media (max-width: 760px) {
+        .p-shell { grid-template-columns: 1fr; }
+        .p-side { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid hsl(var(--border)); }
+        .p-brand { display: none; }
+        .p-admin { grid-template-columns: 1fr; }
+        .p-dl { grid-template-columns: 1fr; }
+      }
+    </style>
+  </head>
+
+  <body class="show-notes">
+    <header class="top">
+      <div class="top-in">
+        <div class="brand"><span class="logo"><i data-lucide="users"></i></span>用户管理升级 · 演示</div>
+        <div class="tabs" role="tablist">
+          <button class="tab" role="tab" data-tab="overview" aria-selected="true"><i data-lucide="map"></i>总览</button>
+          <button class="tab" role="tab" data-tab="demo" aria-selected="false"><i data-lucide="mouse-pointer-click"></i>交互演示</button>
+          <button class="tab" role="tab" data-tab="proto" aria-selected="false"><i data-lucide="layout-dashboard"></i>可点击原型</button>
+          <button class="tab" role="tab" data-tab="impl" aria-selected="false"><i data-lucide="database"></i>数据与接口</button>
+        </div>
+        <div class="spacer row">
+          <label class="row muted" style="font-size: 12px">
+            设计标注
+            <button class="switch" id="notesSw" role="switch" aria-checked="true" onclick="toggleNotes()"></button>
+          </label>
+          <button class="btn" onclick="document.documentElement.classList.toggle('dark')" aria-label="切换明暗主题">
+            <i data-lucide="sun-moon"></i>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <!-- ================= 总览 ================= -->
+      <section id="tab-overview">
+        <h1 class="h1">把账号生命周期补成闭环，再开业务</h1>
+        <p class="lead">
+          注册入口受后台开关控制，开放时可选择「需要审核」；管理员能直接建号并拿到一次性临时密码；<b>首次登录必须改密，未改密前服务端只放行三个自救接口</b>。所有角色、状态、审核、重置密码与强制下线都写入审计。
+        </p>
+
+        <div class="callout c-info" style="margin-top: 16px">
+          <i data-lucide="info"></i>
+          <div>
+            <b>阅读说明。</b>项目事实来自当前仓库代码与既有《用户与登录》设计记录；外部检索本次不可用，竞品部分为<b>已有知识、未复核</b>。原型数据全部在内存中，刷新复原，不调用真实接口；<b>设计尚未实现</b>。
+            <br />
+            <span class="muted">核实度图例：</span>
+            <span class="tag t-ok">已核对仓库代码</span>
+            <span class="tag t-info">调研未复核</span>
+            <span class="tag t-warn">未验证 · 需实测</span>
+            <span class="tag t-mute">提案</span>
+          </div>
+        </div>
+
+        <div class="sec">
+          <h2>主线：一个账号从申请到可用，经过哪些判定</h2>
+          <p class="sub">这张图回答「谁能进来、什么时候能登录、第一次登录先做什么」。</p>
+          <div class="flow note">
+            <div class="node"><b>入口</b>自助注册 / 管理员建号 / 首次部署</div>
+            <div class="arrow"><i data-lucide="arrow-right"></i></div>
+            <div class="node hl"><b>策略判定</b>closed 拒绝 · open 直接激活 · review 待审核</div>
+            <div class="arrow"><i data-lucide="arrow-right"></i></div>
+            <div class="node"><b>审核（可选）</b>管理员通过 → 正常；拒绝 → 停用</div>
+            <div class="arrow"><i data-lucide="arrow-right"></i></div>
+            <div class="node hl"><b>首次登录</b>临时密码 → 强制设置新密码</div>
+            <div class="arrow"><i data-lucide="arrow-right"></i></div>
+            <div class="node"><b>日常使用</b>改昵称 / 模型偏好 / 退出所有设备</div>
+            <div class="arrow"><i data-lucide="arrow-right"></i></div>
+            <div class="node"><b>停用与审计</b>改角色、停用、重置密码都留痕</div>
+          </div>
+          <div class="note-txt">设计：策略判定放在注册接口内部，前端只负责「显示或不显示注册入口」；真正的边界在服务端。审核不引入邮件，管理员在后台完成。</div>
+          <div class="callout c-warn" style="margin-top: 10px">
+            <i data-lucide="corner-down-right"></i>
+            <div><b>没有邮件、没有设备会话表时（回退）：</b>待审核用户只能回登录页重试或联系管理员；「退出所有设备 / 强制下线」只能全部吊销，不能只踢某一台。这两点必须在界面上如实说明，不假装有通知或有设备列表。</div>
+          </div>
+        </div>
+
+        <div class="sec">
+          <h2>四种能力，分别解决什么问题</h2>
+          <p class="sub">不是所有功能都要一次做完；这四个是本次 MVP 的骨架。</p>
+          <div class="grid g3">
+            <div class="card note">
+              <div class="row"><i data-lucide="toggle-left"></i><b>注册策略开关</b></div>
+              <div class="row wrapflex" style="margin-top: 6px"><span class="tag t-mute">默认关闭</span><span class="tag t-info">超管可改</span></div>
+              <p class="muted" style="font-size: 13px; margin-top: 8px"><b>closed / open / review 三态。</b>关闭时注册接口直接拒绝；开放后可选择「需要审核」；策略变更本身也写审计。</p>
+            </div>
+            <div class="card note">
+              <div class="row"><i data-lucide="user-plus"></i><b>管理员建号</b></div>
+              <div class="row wrapflex" style="margin-top: 6px"><span class="tag t-warn">临时密码只显示一次</span></div>
+              <p class="muted" style="font-size: 13px; margin-top: 8px"><b>管理员 / 超管按权限建号</b>，服务端生成 16 位临时密码，新账号首次登录强制改密；管理员不能直接创建超级管理员。</p>
+            </div>
+            <div class="card note">
+              <div class="row"><i data-lucide="key-round"></i><b>强制改密</b></div>
+              <div class="row wrapflex" style="margin-top: 6px"><span class="tag t-bad">服务端约束</span></div>
+              <p class="muted" style="font-size: 13px; margin-top: 8px"><b>未改密前只放行三个接口</b>：查看资料、改密码、退出所有设备；其余业务接口返回 <code>20011</code>。</p>
+            </div>
+            <div class="card note">
+              <div class="row"><i data-lucide="scroll-text"></i><b>审计时间线</b></div>
+              <div class="row wrapflex" style="margin-top: 6px"><span class="tag t-ok">与变更同事务</span></div>
+              <p class="muted" style="font-size: 13px; margin-top: 8px"><b>谁、何时、对谁、改了什么</b>全部记录；不记密码、令牌和临时密码。审计失败则操作失败。</p>
+            </div>
+            <div class="card note">
+              <div class="row"><i data-lucide="file-user"></i><b>列表 + 独立详情页</b></div>
+              <div class="row wrapflex" style="margin-top: 6px"><span class="tag t-info">列表保持现有形态</span><span class="tag t-ok">可深链</span></div>
+              <p class="muted" style="font-size: 13px; margin-top: 8px"><b>/admin/users/:id</b> 是单独页面，能放下概览、权限说明、安全操作与操作记录；列表只负责筛选和进入。</p>
+            </div>
+            <div class="card note">
+              <div class="row"><i data-lucide="user-round"></i><b>侧栏卡片 + 个人中心</b></div>
+              <div class="row wrapflex" style="margin-top: 6px"><span class="tag t-info">常驻入口</span><span class="tag t-ok">本地化时间</span></div>
+              <p class="muted" style="font-size: 13px; margin-top: 8px"><b>侧栏底部头像/用户名卡片</b>右侧的 … 菜单提供账号设置与退出登录；个人中心包含身份头部、账号信息、安全、模型偏好与管理入口。</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="sec">
+          <h2>账号开通方式对比</h2>
+          <p class="sub">目标：内部可控、开通不麻烦、出事能追溯。权重按「可控性 40% · 成本 25% · 体验 20% · 审计 15%」评估。</p>
+          <div class="cmp-wrap">
+            <table class="cmp">
+              <thead><tr><th></th><th>保持开放注册（现状）</th><th>开关 + 可选审核（推荐）</th><th>仅管理员建号</th><th>邀请链接</th></tr></thead>
+              <tbody>
+                <tr><th>可控性</th><td class="m">低 · 任何人可注册</td><td class="y">高 · 可关可审</td><td class="y">高 · 完全人工</td><td class="y">高 · 链接可过期撤销</td></tr>
+                <tr><th>开通速度</th><td class="y">最快</td><td class="y">自助 + 一次审核</td><td class="m">依赖管理员在线</td><td class="y">较快</td></tr>
+                <tr><th>实现成本</th><td class="y">0（已存在）</td><td class="m">中 · 设置表 + 审核状态 + 审计</td><td class="m">中 · 临时密码 + 首登改密</td><td class="m">中高 · 邀请表 / 过期 / 撤销</td></tr>
+                <tr><th>审计</th><td class="m">无</td><td class="y">注册、审核、设置变更都记录</td><td class="y">建号与后续操作记录</td><td class="y">邀请领取记录</td></tr>
+                <tr><th>风险边界</th><td class="m">初始化窗口可能被抢注超管</td><td class="m">审核依赖管理员响应，无通知</td><td class="m">管理员知道临时密码（一次性）</td><td class="m">链接泄露 = 可注册</td></tr>
+                <tr><th>核实度</th><td><span class="tag t-ok">代码事实</span></td><td><span class="tag t-mute">提案</span></td><td><span class="tag t-mute">提案</span></td><td><span class="tag t-info">调研未复核</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="sec">
+          <h2>运营要加 3 位同事时，会发生什么</h2>
+          <p class="sub">这是最常发生的一条路径，以及一个必须提前说清的边界。</p>
+          <div class="grid g2">
+            <div class="card">
+              <ol class="steps" style="margin: 0; padding: 0">
+                <li><b>超管打开「注册设置」</b><small>选择「开放并需审核」，或保持关闭由管理员建号。</small></li>
+                <li><b>同事拿到临时密码登录</b><small>临时密码只显示一次，管理员现场复制给对方。</small></li>
+                <li><b>首登被拦到「设置新密码」</b><small>未改密前访问业务接口都会返回 20011。</small></li>
+                <li><b>改密成功，进入账号页</b><small>旧临时密码会话立即失效，返回新令牌。</small></li>
+                <li><b>管理员在详情页看到操作记录</b><small>建号、改密、后续停用都有时间线。</small></li>
+              </ol>
+            </div>
+            <div class="card">
+              <div class="callout c-warn">
+                <i data-lucide="triangle-alert"></i>
+                <div>
+                  <b>边界：临时密码只显示一次，且没有「忘记密码」自助入口。</b>
+                  <ul class="list" style="margin-top: 6px">
+                    <li>关掉弹窗就再也看不到，只能重置密码。</li>
+                    <li>用户忘记密码时找管理员重置，重置后同样强制改密。</li>
+                    <li>管理员不能直接创建超级管理员；需要先建管理员再提升。</li>
+                  </ul>
+                </div>
+              </div>
+              <p class="muted" style="font-size: 12.5px; margin-top: 10px">交付时要提前告知：本期没有邮件通知、没有设备会话列表；待审核用户只能靠管理员线下通知。</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 交互演示 ================= -->
+      <section id="tab-demo" hidden>
+        <h1 class="h1">改一个参数，看注册与登录会走到哪一步</h1>
+        <p class="lead">
+          选择注册策略、库里是否已有用户，右侧实时给出<b>注册接口结果、账号状态、能否登录</b>。所有数据都是示意，不会真的创建账号。
+        </p>
+        <div class="grid g2" style="margin-top: 20px; grid-template-columns: 240px minmax(0, 1fr)">
+          <div class="card" style="align-self: start">
+            <div class="p-small" style="margin-bottom: 6px">注册策略</div>
+            <div id="demoModes" class="grid" style="gap: 4px"></div>
+            <div class="row" style="margin-top: 14px; justify-content: space-between">
+              <span style="font-size: 12.5px">库里已有用户</span>
+              <button class="switch" id="demoBoot" role="switch" aria-checked="false" onclick="toggleBootstrap()"></button>
+            </div>
+            <p class="p-hint" style="margin-top: 6px">关闭时表示空库首次部署，此时忽略策略，允许注册第一个超管。</p>
+            <button class="pbtn outline" style="margin-top: 14px; width: 100%" onclick="resetDemo()"><i data-lucide="rotate-ccw"></i>重置演示</button>
+          </div>
+          <div id="demoPanel" class="card"></div>
+        </div>
+      </section>
+
+      <!-- ================= 可点击原型 ================= -->
+      <section id="tab-proto" hidden>
+        <h1 class="h1">可点击原型：注册、审核、首登改密、用户管理</h1>
+        <p class="lead">
+          数据在内存里，刷新复原。已预置 6 个账号，起点是登录页。登录后看左下角的用户卡片：右侧 … 菜单里是账号设置 / 退出登录，管理端页面也常驻。<b>怎么触发失败</b>：随便输错密码看 <code>20002</code>；用 <code>bob</code> 登录看 <code>20009 待审核</code>；用 <code>temp</code> / <code>temp1234</code> 登录看强制改密；把注册策略切到「关闭」再试注册；用 <code>alice@example.com</code> 注册看 <code>20014 邮箱重复</code>。管理端点一行进入独立详情页；也可以用右上角身份按钮直接进入。
+        </p>
+        <div class="p-role-bar" style="margin: 12px 0 14px">
+          <span class="p-small">身份预览：</span>
+          <button class="pbtn outline" onclick="actAs('admin')">超管 admin</button>
+          <button class="pbtn outline" onclick="actAs('manager')">管理员 manager</button>
+          <button class="pbtn outline" onclick="actAs('alice')">普通用户 alice</button>
+          <button class="pbtn outline" onclick="logoutDemo()">退出</button>
+          <span class="spacer"></span>
+          <span class="p-small">当前策略：<b id="protoPolicyLabel">需审核</b></span>
+        </div>
+        <div class="frame">
+          <div class="frame-bar">
+            <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+            <span style="margin-left: 8px">agrilysis.local / <span id="protoPath">login</span></span>
+            <span class="spacer"></span>
+            <span class="p-small">模拟界面 · 非真实调用</span>
+          </div>
+          <div class="proto" id="proto"></div>
+        </div>
+      </section>
+
+      <!-- ================= 数据与接口 ================= -->
+      <section id="tab-impl" hidden>
+        <h1 class="h1">数据与接口（提案）</h1>
+        <p class="lead">下面都是设计提案，尚未实现。对应 Markdown 设计文档第 8 节；数据库沿用现有迁移机制，只向前新增。</p>
+
+        <div class="sec">
+          <h2>关系</h2>
+          <p class="sub">谁绑谁、为什么这样拆。</p>
+          <div class="cmp-wrap">
+            <table class="cmp">
+              <thead><tr><th>对象</th><th>允许的关系</th><th>为什么</th></tr></thead>
+              <tbody>
+                <tr><th>users → user_audit_logs</th><td><code>actor_id / target_user_id</code> 逻辑引用，不建外键</td><td>用户不删除；审计要长期保留，外键会在未来清理时挡住。</td></tr>
+                <tr><th>system_settings → 注册策略</th><td><code>key='auth.registration'</code>，值为 JSON</td><td>运行时开关不依赖重启；未来其他设置可复用同一张表。</td></tr>
+                <tr><th>users.status</th><td><code>1 正常 / 0 停用 / 2 待审核</code></td><td>不加 CHECK 约束，新增取值只在代码层定义，避免部署顺序问题。</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="sec">
+          <h2>数据模型</h2>
+          <p class="sub">沿用 <code>BIGSERIAL</code>、<code>TIMESTAMPTZ</code> 与 <code>gorm</code> 标签；字段类型与约束写到可实现。</p>
+          <div class="cmp-wrap" style="margin-bottom: 12px">
+            <table class="cmp">
+              <thead><tr><th colspan="2"><code>users</code> 表（在现有结构上新增）</th></tr></thead>
+              <tbody>
+                <tr><th>email</th><td><code>TEXT NOT NULL DEFAULT ''</code>；注册与管理员建号必填，非空时唯一（<code>WHERE email &lt;&gt; ''</code>）；不做验证</td></tr>
+                <tr><th>must_change_password</th><td><code>BOOLEAN NOT NULL DEFAULT FALSE</code>；为 true 时中间件只放行三个自救接口</td></tr>
+                <tr><th>status</th><td>沿用 <code>SMALLINT</code>；新增取值 <code>2 待审核</code>，不新增列</td></tr>
+                <tr><th>password_changed_at</th><td>已存在；本次开始对外返回，用于账号页「密码上次修改」</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="cmp-wrap" style="margin-bottom: 12px">
+            <table class="cmp">
+              <thead><tr><th colspan="2"><code>user_audit_logs</code> 表（新）</th></tr></thead>
+              <tbody>
+                <tr><th>id</th><td><code>BIGSERIAL PRIMARY KEY</code></td></tr>
+                <tr><th>actor_id / actor_name</th><td>操作者 ID 与名称快照；自助注册时与目标相同；无操作者时为空</td></tr>
+                <tr><th>target_user_id / target_username</th><td>被操作用户；存快照，避免改名后历史失真</td></tr>
+                <tr><th>action</th><td><code>TEXT</code>，枚举见下</td></tr>
+                <tr><th>detail</th><td><code>JSONB</code>，变更前后值；不存密码、令牌、临时密码</td></tr>
+                <tr><th>ip</th><td><code>TEXT</code>，操作来源；为空时省略</td></tr>
+                <tr><th>created_at</th><td><code>TIMESTAMPTZ NOT NULL DEFAULT NOW()</code>；索引 <code>(target_user_id, created_at DESC)</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="cmp-wrap">
+            <table class="cmp">
+              <thead><tr><th colspan="2"><code>system_settings</code> 表（新）</th></tr></thead>
+              <tbody>
+                <tr><th>key</th><td><code>TEXT PRIMARY KEY</code>；本期只有 <code>auth.registration</code></td></tr>
+                <tr><th>value</th><td><code>JSONB</code>；<code>{"mode":"closed"}</code></td></tr>
+                <tr><th>updated_at / updated_by</th><td>最近修改时间与操作者；修改同时写审计</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="p-hint" style="margin-top: 8px">迁移：<code>0009_add_user_registration_and_audit.sql</code>，只向前、不改已发布文件；策略默认 <code>closed</code>，空库 bootstrap 例外由服务层判断。</p>
+        </div>
+
+        <div class="sec">
+          <h2>接口</h2>
+          <p class="sub">权限列写的是最低角色；所有管理端接口在 <code>authed/admin</code> 分组下。</p>
+          <div class="cmp-wrap">
+            <table class="cmp">
+              <thead><tr><th>方法与路径</th><th>说明</th></tr></thead>
+              <tbody>
+                <tr><th><code>GET /auth/registration-policy</code></th><td>公开；<code>{mode, bootstrap}</code>，登录页据此显示注册入口</td></tr>
+                <tr><th><code>POST /auth/register</code></th><td>用户名、昵称、必填邮箱、密码；邮箱重复 <code>20014</code>；确认密码仅前端校验；review 返回 <code>{pending:true}</code>，closed 返回 <code>20010</code></td></tr>
+                <tr><th><code>POST /auth/login</code></th><td>pending → <code>20009</code>；disabled → <code>20003</code>；成功返回 <code>must_change_password</code></td></tr>
+                <tr><th><code>GET /auth/profile</code></th><td>返回 <code>must_change_password</code>、<code>password_changed_at</code>、<code>created_at</code></td></tr>
+                <tr><th><code>POST /auth/password</code></th><td>改密清标记、版本 +1、返回新令牌</td></tr>
+                <tr><th><code>GET /admin/users</code></th><td>列表；支持 <code>status=2</code>、搜索、角色筛选</td></tr>
+                <tr><th><code>GET /admin/users/stats</code></th><td><code>{total, active, disabled, pending}</code>，用于筛选栏计数</td></tr>
+                <tr><th><code>GET /admin/users/:id</code></th><td>深链详情；不存在 <code>10004</code></td></tr>
+                <tr><th><code>POST /admin/users</code></th><td>建号；返回一次性 <code>temporary_password</code>；管理员只能建 user</td></tr>
+                <tr><th><code>POST /admin/users/:id/approve</code></th><td>pending → active；非 pending 返回 <code>20013</code></td></tr>
+                <tr><th><code>POST /admin/users/:id/reject</code></th><td>pending → disabled；写审计</td></tr>
+                <tr><th><code>POST /admin/users/:id/logout</code></th><td>强制下线：token_version +1</td></tr>
+                <tr><th><code>PATCH /admin/users/:id/role</code></th><td>超管专属；吊销旧令牌；保护最后一个超管</td></tr>
+                <tr><th><code>PATCH /admin/users/:id/status</code></th><td>停用/启用；停用吊销旧令牌；保护最后一个超管</td></tr>
+                <tr><th><code>POST /admin/users/:id/reset-password</code></th><td>生成临时密码；置 must_change_password；吊销旧令牌</td></tr>
+                <tr><th><code>GET /admin/users/:id/audit</code></th><td>分页审计记录</td></tr>
+                <tr><th><code>GET/PUT /admin/settings/registration</code></th><td>超管读取/修改注册策略；修改写审计</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="sec">
+          <h2>核心判定伪代码（提案）</h2>
+          <div class="codeblock"><pre style="margin: 0; font: inherit; white-space: pre-wrap">// 注册（service）
+mode := settings.RegistrationMode(ctx)      // closed | open | review
+if userCount == 0 {                          // bootstrap 例外
+    create(user, role=super_admin, status=active)
+    return session
+}
+switch mode {
+case closed: return ErrRegistrationClosed   // 20010
+case open:   create(status=active); return session
+case review: create(status=pending); return {pending: true}
+}
+
+// 鉴权中间件（must_change_password）
+if state.MustChangePassword && !allowlisted(method, path) {
+    return ErrMustChangePassword             // 20011
+}
+
+// 管理动作（审计与变更同事务）
+withTx(ctx, func(tx) error {
+    writeChange(tx, target)
+    writeAudit(tx, actor, target, action, detail)  // 失败则整体回滚
+    return nil
+})</pre></div>
+        </div>
+
+        <div class="sec">
+          <h2>审计动作</h2>
+          <div class="cmp-wrap">
+            <table class="cmp">
+              <thead><tr><th>action</th><th>触发</th><th>detail</th></tr></thead>
+              <tbody>
+                <tr><th><code>user.register</code></th><td>自助注册</td><td><code>{"mode":"review","status":2}</code></td></tr>
+                <tr><th><code>user.create</code></th><td>管理员建号</td><td><code>{"role":"user","must_change_password":true}</code></td></tr>
+                <tr><th><code>user.approve / reject</code></th><td>审核</td><td>状态前后值</td></tr>
+                <tr><th><code>user.role_change</code></th><td>改角色</td><td>角色前后值</td></tr>
+                <tr><th><code>user.status_change</code></th><td>停用/启用</td><td>状态前后值</td></tr>
+                <tr><th><code>user.password_reset</code></th><td>重置密码</td><td><code>{"must_change_password":true}</code></td></tr>
+                <tr><th><code>user.force_logout</code></th><td>强制下线</td><td>令牌版本前后值</td></tr>
+                <tr><th><code>user.password_change</code></th><td>用户自行改密（含首次改密）</td><td><code>{"reason":"first_login"}</code></td></tr>
+                <tr><th><code>settings.registration_change</code></th><td>注册策略变更</td><td><code>{"from":"closed","to":"review"}</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="sec">
+          <h2>已确认的决定</h2>
+          <div class="card">
+            <ol class="list" style="padding-left: 18px">
+              <li><b>注册采用开关 + 可选审核</b>：用户明确说「可以采用开放注册加审核，或者在管理员后台设置开放注册的开关」。设计把两者合并成三态。</li>
+              <li><b>安全能力只做基础加固</b>：不做会话/设备列表与 2FA。</li>
+              <li><b>管理端保留现有用户列表，详情独立成页</b>：用户 2026-12-10 中途改主意，替换了原「右侧面板」方案；独立页能容纳操作记录、权限说明与危险区，还可深链分享。</li>
+              <li><b>默认关闭注册、空库 bootstrap 例外</b>：默认值来自安全原则；bootstrap 是为了让全新环境能创建第一个超管。</li>
+              <li><b>审计与变更同事务</b>：安全承诺优先于可用性；失败时整体回滚。</li>
+              <li><b>注册必填邮箱、密码输入两次、至少 8 位</b>：用户 2026-12-10 明确要求；邮箱暂不做验证，只做格式与唯一性校验。</li>
+              <li><b>侧栏底部用户卡片 + 独立个人中心</b>：用户 2026-12-10 要求把头像/用户名放到主题开关所在区域，并作为个人详情/自身管理入口。</li>
+              <li><b>卡片使用右侧 … 菜单</b>：账号设置 / 退出登录，不做整卡直达（用户确认）。</li>
+              <li><b>主文档已回写</b>：以上决定均已写入 Markdown 第 11 节；后续若调整默认值或审核权限，先改 Markdown 再改本页。</li>
+            </ol>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+      const $ = (s, r = document) => r.querySelector(s);
+      const esc = (s) =>
+        String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+      const icons = () => {
+        if (window.lucide) lucide.createIcons();
+      };
+      function toggleNotes() {
+        const on = document.body.classList.toggle("show-notes");
+        $("#notesSw").setAttribute("aria-checked", String(on));
+      }
+      let toastTimer;
+      function toast(msg, kind = "ok") {
+        const icon = { ok: "circle-check", bad: "circle-x", warn: "triangle-alert" }[kind] || "info";
+        $("#toast").innerHTML = `<div><i data-lucide="${icon}" style="color: rgb(var(--${kind}))"></i>${esc(msg)}</div>`;
+        icons();
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => ($("#toast").innerHTML = ""), 2400);
+      }
+      function showTab(id) {
+        document.querySelectorAll("main > section").forEach((s) => (s.hidden = s.id !== "tab-" + id));
+        document.querySelectorAll(".tab").forEach((t) => t.setAttribute("aria-selected", String(t.dataset.tab === id)));
+        window.scrollTo(0, 0);
+      }
+      document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => showTab(t.dataset.tab)));
+
+      /* ---------------- 共享状态 ---------------- */
+      const state = {
+        policy: "review",
+        demoBootstrap: false,
+        view: "login",
+        mode: "login",
+        login: { username: "", password: "" },
+        loginError: "",
+        fails: {},
+        showLoginPass: false,
+        register: { username: "", nickname: "", email: "", password: "", confirm: "" },
+        registerError: "",
+        pendingName: "",
+        currentUser: null,
+        setPwd: { old: "", next: "", confirm: "" },
+        setError: "",
+        selectedId: null,
+        adminFilter: "all",
+        adminSearch: "",
+        dialog: null,
+        audits: [],
+        nextId: 100,
+        demoResult: "",
+        menuOpen: false,
+      };
+
+      const nowISO = () => new Date().toISOString();
+      const demoUsers = () => [
+        { id: 1, username: "admin", nickname: "本地开发管理员", email: "admin@agrilysis.local", role: "super_admin", status: 1, must: false, password: "admin123", lastLogin: "2026-12-10T17:13:03+08:00", createdAt: "2026-12-01T09:00:00+08:00", passwordChanged: "2026-12-02T10:20:00+08:00" },
+        { id: 2, username: "alice", nickname: "小爱", email: "alice@example.com", role: "user", status: 1, must: false, password: "demo1234", lastLogin: "2026-12-10T11:54:00+08:00", createdAt: "2026-12-05T14:00:00+08:00", passwordChanged: null },
+        { id: 3, username: "bob", nickname: "阿波", email: "bob@example.com", role: "user", status: 2, must: false, password: "demo1234", lastLogin: null, createdAt: "2026-12-10T09:12:00+08:00", passwordChanged: null },
+        { id: 4, username: "dave", nickname: "大伟", email: "dave@example.com", role: "user", status: 0, must: false, password: "demo1234", lastLogin: "2026-11-28T16:40:00+08:00", createdAt: "2026-11-20T10:00:00+08:00", passwordChanged: null },
+        { id: 5, username: "temp", nickname: "临时账号", email: "temp@example.com", role: "user", status: 1, must: true, password: "temp1234", lastLogin: null, createdAt: "2026-12-10T15:00:00+08:00", passwordChanged: null },
+        { id: 6, username: "manager", nickname: "运营管理员", email: "manager@example.com", role: "admin", status: 1, must: false, password: "demo1234", lastLogin: "2026-12-09T18:20:00+08:00", createdAt: "2026-12-02T09:30:00+08:00", passwordChanged: null },
+      ];
+      let users = demoUsers();
+
+      const roleLabel = (r) => ({ super_admin: "超级管理员", admin: "管理员", user: "用户" })[r] || "用户";
+      const statusLabel = (s) => ({ 1: "正常", 0: "已停用", 2: "待审核" })[s] || "未知";
+      const roleBadge = (r) => `<span class="p-badge ${r === "super_admin" ? "b-super" : r === "admin" ? "b-admin" : "b-user"}">${roleLabel(r)}</span>`;
+      const statusBadge = (s) => `<span class="p-badge ${s === 1 ? "b-ok" : s === 2 ? "b-warn" : "b-bad"}">${statusLabel(s)}</span>`;
+      const fmt = (iso) => {
+        if (!iso) return "从未";
+        const d = new Date(iso);
+        if (Number.isNaN(d.getTime())) return "—";
+        return d.toLocaleString("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+      };
+      const policyLabel = (m) => ({ closed: "关闭注册", open: "开放注册", review: "开放 · 需审核" })[m];
+      const actor = () => (state.currentUser ? state.currentUser.username : "self");
+
+      function addAudit(action, target, detail) {
+        state.audits.unshift({
+          id: state.nextId++,
+          actor: actor(),
+          targetId: target ? target.id : null,
+          target: target ? target.username : "",
+          action,
+          detail,
+          at: "刚刚",
+        });
+      }
+      const actionLabel = {
+        "user.register": "自助注册",
+        "user.create": "管理员建号",
+        "user.approve": "审核通过",
+        "user.reject": "审核拒绝",
+        "user.role_change": "修改角色",
+        "user.status_change": "修改状态",
+        "user.password_reset": "重置密码",
+        "user.force_logout": "强制下线",
+        "user.password_change": "用户修改密码",
+        "settings.registration_change": "修改注册策略",
+      };
+
+      /* ---------------- 交互演示 ---------------- */
+      function renderDemo() {
+        const modes = [
+          ["closed", "关闭注册", "任何人都不能自助注册"],
+          ["open", "开放注册", "注册即登录，直接激活"],
+          ["review", "开放 + 审核", "注册后待审核，通过才能登录"],
+        ];
+        $("#demoModes").innerHTML = modes
+          .map(
+            ([m, name, desc]) => `<button class="pbtn ${state.policy === m ? "primary" : "outline"}" style="justify-content:flex-start;text-align:left;height:auto;padding:8px 10px;display:grid;gap:2px" onclick="setDemoMode('${m}')">
+              <span>${name}</span><span class="p-small" style="font-weight:400">${desc}</span></button>`,
+          )
+          .join("");
+        $("#demoBoot").setAttribute("aria-checked", String(state.demoBootstrap));
+        $("#protoPolicyLabel").textContent = policyLabel(state.policy);
+        const m = state.policy;
+        const effective = state.demoBootstrap ? "bootstrap" : m;
+        const rows = {
+          closed: ["<b>20010</b> 注册未开放（403）", "不创建", "无", "无账号可登录"],
+          open: ["<b>200</b> 直接返回会话", "1 正常", "有（登录态）", "可立即使用"],
+          review: ["<b>200</b> {pending:true}", "2 待审核", "无", "<code>20009</code> 待审核"],
+          bootstrap: ["<b>200</b> 直接返回会话", "1 正常 · super_admin", "有", "可立即使用"],
+        }[effective];
+        $("#demoPanel").innerHTML = `
+          <div class="row wrapflex"><h3 style="font-size:15px">${state.demoBootstrap ? "首次部署（空库）" : policyLabel(m)}</h3>
+          ${state.demoBootstrap ? '<span class="tag t-info">忽略策略</span>' : m === "closed" ? '<span class="tag t-bad">注册关闭</span>' : '<span class="tag t-ok">可注册</span>'}</div>
+          <p class="p-hint" style="margin-top: 4px">${state.demoBootstrap ? "库里一个用户都没有时，允许注册第一个账号并直接成为超级管理员。" : m === "review" ? "提交后不发令牌，等待管理员在后台通过；没有邮件通知。" : m === "open" ? "注册即登录，适合完全可信的环境。" : "登录页不显示注册入口；直接调接口也会被拒绝。"}</p>
+          <div class="cmp-wrap" style="margin-top: 12px"><table class="cmp">
+            <thead><tr><th></th><th>结果</th></tr></thead>
+            <tbody>
+              <tr><th>注册接口</th><td>${rows[0]}</td></tr>
+              <tr><th>新账号状态</th><td>${rows[1]}</td></tr>
+              <tr><th>是否发令牌</th><td>${rows[2]}</td></tr>
+              <tr><th>能否登录</th><td>${rows[3]}</td></tr>
+            </tbody></table></div>
+          <div class="p-actions"><button class="pbtn primary" onclick="simulateRegister()"><i data-lucide="user-plus"></i>模拟一次注册</button></div>
+          <div id="demoResult" class="callout ${state.demoResult ? "c-ok" : "c-info"}" style="margin-top: 12px"><i data-lucide="${state.demoResult ? "circle-check" : "info"}"></i><div>${state.demoResult || "点上面的按钮，看这次注册会返回什么。数据不会真的写入。"}</div></div>
+        `;
+        icons();
+      }
+      function setDemoMode(m) {
+        state.policy = m;
+        state.demoResult = "";
+        renderDemo();
+        renderProto();
+      }
+      function toggleBootstrap() {
+        state.demoBootstrap = !state.demoBootstrap;
+        state.demoResult = "";
+        renderDemo();
+      }
+      function resetDemo() {
+        state.policy = "review";
+        state.demoBootstrap = false;
+        state.demoResult = "";
+        renderDemo();
+        renderProto();
+      }
+      function simulateRegister() {
+        const effective = state.demoBootstrap ? "bootstrap" : state.policy;
+        if (effective === "closed") {
+          state.demoResult = "<b>被拒绝：</b><code>20010</code> 注册未开放。前端应隐藏注册入口，直接访问也要看到说明。";
+        } else if (effective === "review") {
+          state.demoResult = "<b>已创建待审核账号：</b>返回 <code>{pending:true, user:{status:2}}</code>，不发令牌；管理员通过前登录返回 <code>20009</code>。";
+        } else if (effective === "bootstrap") {
+          state.demoResult = "<b>已创建首个账号：</b>直接返回会话，角色为 <code>super_admin</code>，状态正常。";
+        } else {
+          state.demoResult = "<b>已创建并登录：</b>状态正常，直接拿到令牌。";
+        }
+        renderDemo();
+      }
+
+      /* ---------------- 原型 ---------------- */
+      const pathFor = () => {
+        if (state.view === "admin") return "admin/users";
+        if (state.view === "user-detail") return "admin/users/" + state.selectedId;
+        if (state.view === "profile") return "profile";
+        if (state.view === "set-password") return "set-password";
+        if (state.view === "pending") return "pending";
+        return state.mode === "register" ? "login?mode=register" : "login";
+      };
+      function renderProto() {
+        $("#proto").innerHTML = protoView() + dialogView();
+        $("#protoPath").textContent = pathFor();
+        const label = $("#protoPolicyLabel");
+        if (label) label.textContent = policyLabel(state.policy);
+        icons();
+      }
+      function protoView() {
+        if (state.view === "login") return loginView();
+        if (state.view === "pending") return pendingView();
+        if (state.view === "set-password") return setPasswordView();
+        if (state.view === "profile") return profileView();
+        if (state.view === "admin") return adminView();
+        if (state.view === "user-detail") return userDetailView();
+        return loginView();
+      }
+      function shell(nav, body) {
+        const u = state.currentUser;
+        return `<div class="p-shell">
+          <aside class="p-side">
+            <div class="p-brand">AgriLysis</div>
+            <button class="p-nav ${state.view === "profile" ? "on" : ""}" onclick="go('profile')"><i data-lucide="user-round"></i>账号设置</button>
+            ${u && (u.role === "admin" || u.role === "super_admin") ? `<button class="p-nav ${state.view === "admin" || state.view === "user-detail" ? "on" : ""}" onclick="go('admin')"><i data-lucide="users"></i>用户管理</button>` : ""}
+            <button class="p-nav" onclick="toast('模型偏好沿用现有页面，本次不改结构','info')"><i data-lucide="bot"></i>模型偏好</button>
+            <div class="p-userbox" style="margin-top:auto;border-top:1px solid hsl(var(--border));padding-top:8px;display:grid;gap:4px">
+              ${state.menuOpen ? `<div class="p-menu-backdrop" onclick="state.menuOpen=false;renderProto()"></div>
+              <div class="p-menu" role="menu">
+                <button class="p-menu-item" role="menuitem" onclick="state.menuOpen=false;go('profile')"><i data-lucide="settings"></i>账号设置</button>
+                <button class="p-menu-item danger" role="menuitem" onclick="state.menuOpen=false;logoutDemo()"><i data-lucide="log-out"></i>退出登录</button>
+              </div>` : ""}
+              <div class="p-account ${state.view === "profile" ? "on" : ""}">
+                <span class="p-avatar sm">${esc(u ? (u.username[0] || "?").toUpperCase() : "?")}</span>
+                <span class="p-acc-text"><b>${esc(u ? (u.nickname || u.username) : "未登录")}</b><span>${esc(u ? roleLabel(u.role) : "")}</span></span>
+                <button class="p-menu-btn" aria-label="账号菜单" aria-haspopup="menu" aria-expanded="${state.menuOpen ? "true" : "false"}" title="账号菜单" onclick="state.menuOpen=!state.menuOpen;renderProto()"><i data-lucide="more-horizontal"></i></button>
+              </div>
+              <div class="row" style="justify-content:space-between;padding:2px 8px">
+                <span class="p-small">主题</span>
+                <button class="switch" role="switch" aria-checked="false" onclick="document.documentElement.classList.toggle('dark');this.setAttribute('aria-checked', String(document.documentElement.classList.contains('dark')))"></button>
+              </div>
+            </div>
+          </aside>
+          <main class="p-main">${body}</main>
+        </div>`;
+      }
+      function loginView() {
+        const reg = state.policy !== "closed";
+        return `<div class="p-auth">
+          <div class="p-card">
+            <div class="p-crumb">agrilysis.local / 登录</div>
+            <h3>${state.mode === "login" ? "登录" : "注册账号"}</h3>
+            <p class="p-sub">${state.mode === "login" ? "登录后访问需要身份的接口" : state.policy === "review" ? "提交后需管理员审核，通过后即可登录" : "注册即登录"}</p>
+            ${reg ? `<div class="p-tabs">
+              <button class="${state.mode === "login" ? "on" : ""}" onclick="setMode('login')">登录</button>
+              <button class="${state.mode === "register" ? "on" : ""}" onclick="setMode('register')">注册</button>
+            </div>` : `<div class="callout c-warn" style="margin-top:10px;padding:8px 10px"><i data-lucide="lock"></i><div>管理员已关闭自助注册。需要账号请联系管理员开通。</div></div>`}
+            ${state.policy === "closed" || state.mode !== "register" ? loginForm() : registerForm()}
+          </div>
+          <p class="p-hint" style="text-align:center;margin-top:10px">密码只用于本次请求，服务端只保存哈希。${state.policy === "review" ? "注册需审核。" : ""}</p>
+        </div>`;
+      }
+      function loginForm() {
+        return `<div class="p-field"><span>用户名</span><input class="p-input" id="loginUser" value="${esc(state.login.username)}" oninput="state.login.username=this.value" onkeydown="if(event.key==='Enter')doLogin()" placeholder="alice" /></div>
+          <div class="p-field"><span>密码</span><div class="p-split"><input class="p-input" id="loginPass" type="${state.showLoginPass ? "text" : "password"}" value="${esc(state.login.password)}" oninput="state.login.password=this.value" onkeydown="if(event.key==='Enter')doLogin()" placeholder="demo1234" /><button class="pbtn outline" onclick="state.showLoginPass=!state.showLoginPass;renderProto()">${state.showLoginPass ? "隐藏" : "显示"}</button></div></div>
+          ${state.loginError ? `<div class="p-err">${esc(state.loginError)}</div>` : ""}
+          <button class="pbtn primary" style="width:100%;margin-top:12px" onclick="doLogin()">登录</button>
+          <p class="p-hint" style="margin-top:8px">登录名是用户名，不是邮箱。可用：<code>admin/admin123</code>、<code>alice/demo1234</code>、<code>bob/demo1234</code>（待审核）、<code>temp/temp1234</code>（需改密）。</p>`;
+      }
+      function registerForm() {
+        if (state.policy === "closed") return `<div class="p-err" style="margin-top:10px">注册未开放（20010）。请联系管理员。</div>`;
+        return `<div class="p-field"><span>用户名（3-32 位小写字母、数字、下划线）</span><input class="p-input" id="regUser" value="${esc(state.register.username)}" oninput="state.register.username=this.value" placeholder="zhang_san" /></div>
+          <div class="p-field"><span>昵称（可空）</span><input class="p-input" id="regNick" value="${esc(state.register.nickname)}" oninput="state.register.nickname=this.value" placeholder="显示名" /></div>
+          <div class="p-field"><span>邮箱（必填，暂不做邮件验证）</span><input class="p-input" id="regEmail" type="email" value="${esc(state.register.email)}" oninput="state.register.email=this.value" placeholder="name@example.com" /></div>
+          <div class="p-field"><span>密码（至少 8 位）</span><input class="p-input" id="regPass" type="password" value="${esc(state.register.password)}" oninput="state.register.password=this.value" /></div>
+          <div class="p-field"><span>确认密码</span><input class="p-input" id="regPass2" type="password" value="${esc(state.register.confirm)}" oninput="state.register.confirm=this.value" /></div>
+          <p class="p-hint" style="margin-top:6px">邮箱只做格式与重复校验，不会发送验证邮件；两次密码必须一致。${state.policy === "review" ? "提交后进入待审核，管理员通过前不能登录。" : ""}</p>
+          ${state.registerError ? `<div class="p-err">${esc(state.registerError)}</div>` : ""}
+          <button class="pbtn primary" style="width:100%;margin-top:10px" onclick="doRegister()">${state.policy === "review" ? "提交审核" : "注册并登录"}</button>`;
+      }
+      function pendingView() {
+        return `<div class="p-auth"><div class="p-card" style="text-align:center">
+          <i data-lucide="hourglass" style="width:30px;height:30px;color:rgb(var(--warn))"></i>
+          <h3 style="margin-top:8px">等待管理员审核</h3>
+          <p class="p-sub">账号 <b>${esc(state.pendingName)}</b> 已提交，管理员通过前不能登录。没有邮件通知，请联系管理员，或稍后回到登录页重试。</p>
+          <div class="p-actions" style="justify-content:center;margin-top:14px">
+            <button class="pbtn outline" onclick="go('login')">返回登录</button>
+            <button class="pbtn primary" onclick="pendingAsAdmin()">用管理员身份查看</button>
+          </div>
+          <p class="p-hint" style="margin-top:10px">最后一步按钮只为演示，真实产品里用户看不到它。</p>
+        </div></div>`;
+      }
+      function setPasswordView() {
+        return `<div class="p-auth"><div class="p-card">
+          <h3>先设置新密码</h3>
+          <p class="p-sub">这是用临时密码登录的第一次；改密成功后，旧临时密码会话立即失效。</p>
+          <div class="p-field"><span>当前密码（临时密码）</span><input class="p-input" type="password" id="oldPwd" value="${esc(state.setPwd.old)}" oninput="state.setPwd.old=this.value" /></div>
+          <div class="p-field"><span>新密码（8-64 位）</span><input class="p-input" type="password" id="newPwd" value="${esc(state.setPwd.next)}" oninput="state.setPwd.next=this.value" /></div>
+          <div class="p-field"><span>确认新密码</span><input class="p-input" type="password" id="cfmPwd" value="${esc(state.setPwd.confirm)}" oninput="state.setPwd.confirm=this.value" /></div>
+          ${state.setError ? `<div class="p-err">${esc(state.setError)}</div>` : ""}
+          <button class="pbtn primary" style="width:100%;margin-top:12px" onclick="doSetPassword()">保存并继续</button>
+          <p class="p-hint" style="margin-top:8px">当前演示账号 temp 的临时密码是 <code>temp1234</code>。</p>
+        </div></div>`;
+      }
+      function profileView() {
+        const u = state.currentUser;
+        if (!u) return loginView();
+        const display = u.nickname || u.username;
+        const isAdminRole = u.role === "admin" || u.role === "super_admin";
+        return shell("", `
+          <div class="p-card">
+            <div class="row wrapflex" style="justify-content:space-between;align-items:flex-start;gap:12px">
+              <div class="row" style="gap:12px;align-items:flex-start">
+                <span class="p-avatar lg">${esc((u.username[0] || "?").toUpperCase())}</span>
+                <div>
+                  <div class="row wrapflex" style="gap:6px"><b style="font-size:18px">${esc(display)}</b>${roleBadge(u.role)}${statusBadge(u.status)}</div>
+                  <div class="p-sub">@${esc(u.username)} · ${esc(u.email || "未填写邮箱")}</div>
+                  <div class="p-sub">加入 ${fmt(u.createdAt)} · 最后登录 ${fmt(u.lastLogin)}</div>
+                </div>
+              </div>
+              <div class="row" style="gap:6px">
+                <button class="pbtn outline" onclick="openDialog({type:'editProfile'})"><i data-lucide="pencil"></i>编辑资料</button>
+                <button class="pbtn outline" onclick="logoutDemo()"><i data-lucide="log-out"></i>退出登录</button>
+              </div>
+            </div>
+            ${u.must ? `<div class="p-banner" style="margin-top:12px;margin-bottom:0"><i data-lucide="triangle-alert"></i><div>当前账号仍需修改临时密码，请先在安全区完成改密。</div></div>` : ""}
+          </div>
+          <div class="p-profile-grid" style="margin-top:12px">
+            <div class="grid" style="gap:12px">
+              <div class="p-card">
+                <b style="font-size:13px">账号信息</b>
+                <div class="p-dl">
+                  <div><dt>用户名</dt><dd class="mono">${esc(u.username)}</dd></div>
+                  <div><dt>昵称</dt><dd>${esc(u.nickname || "未填写")}</dd></div>
+                  <div><dt>邮箱</dt><dd>${esc(u.email || "未填写")}</dd></div>
+                  <div><dt>角色</dt><dd>${roleLabel(u.role)}</dd></div>
+                  <div><dt>加入时间</dt><dd>${fmt(u.createdAt)}</dd></div>
+                  <div><dt>最后登录</dt><dd>${fmt(u.lastLogin)}</dd></div>
+                  <div><dt>密码上次修改</dt><dd>${fmt(u.passwordChanged)}</dd></div>
+                  <div><dt>账号状态</dt><dd>${statusLabel(u.status)}</dd></div>
+                </div>
+              </div>
+              <div class="p-card">
+                <b style="font-size:13px">安全</b>
+                <p class="p-hint" style="margin-top:4px">密码修改后会吊销其他设备的登录；本期不支持查看单个设备。</p>
+                <div class="p-actions">
+                  <button class="pbtn outline" onclick="openDialog({type:'changePassword'})"><i data-lucide="key-round"></i>修改密码</button>
+                  <button class="pbtn danger" onclick="openDialog({type:'logoutAll'})"><i data-lucide="log-out"></i>退出所有设备</button>
+                </div>
+                <p class="p-hint" style="margin-top:6px">上次修改：${fmt(u.passwordChanged)}。退出所有设备会让当前页面也回到登录页。</p>
+              </div>
+            </div>
+            <div class="grid" style="gap:12px">
+              <div class="p-card">
+                <b style="font-size:13px">模型偏好</b>
+                <p class="p-hint" style="margin-top:4px">沿用现有 ModelPicker：从管理员已开放的模型里选择，本次不改模型逻辑。</p>
+                <button class="pbtn outline" style="margin-top:8px" onclick="toast('示意：真实页面这里会挂载 ModelPicker','info')">选择模型</button>
+              </div>
+              ${isAdminRole ? `<div class="p-card">
+                <b style="font-size:13px">管理入口</b>
+                <p class="p-hint" style="margin-top:4px">${u.role === "super_admin" ? "你可以管理所有用户、角色与注册策略。" : "你可以审核注册、管理普通用户。"}</p>
+                <button class="pbtn outline" style="margin-top:8px" onclick="go('admin')"><i data-lucide="users"></i>进入用户管理</button>
+              </div>` : ""}
+              <div class="p-card">
+                <b style="font-size:13px">角色与权限</b>
+                <p class="p-hint" style="margin-top:4px">${rolePowers[u.role]}</p>
+              </div>
+            </div>
+          </div>
+        `);
+      }
+      function isAdmin(u) {
+        return u && (u.role === "admin" || u.role === "super_admin");
+      }
+      function adminView() {
+        const me = state.currentUser;
+        if (!isAdmin(me)) {
+          return shell("", `<div class="p-card p-empty">没有访问权限（10003）。前端不展示入口，后端仍会校验。</div>`);
+        }
+        const counts = {
+          all: users.length,
+          pending: users.filter((x) => x.status === 2).length,
+          active: users.filter((x) => x.status === 1).length,
+          disabled: users.filter((x) => x.status === 0).length,
+        };
+        const filters = [["all", "全部"], ["pending", "待审核"], ["active", "正常"], ["disabled", "已停用"]];
+        return shell("", `
+          <div class="row" style="justify-content:space-between;align-items:flex-start">
+            <div><div class="p-title">用户管理</div><div class="p-sub">共 ${counts.all} 个账号 · ${counts.pending} 个待审核</div></div>
+            <div class="row" style="gap:6px">
+              ${me.role === "super_admin" ? `<button class="pbtn outline" onclick="openDialog({type:'settings'})"><i data-lucide="settings-2"></i>注册设置</button>` : ""}
+              <button class="pbtn primary" onclick="openDialog({type:'create'})"><i data-lucide="user-plus"></i>添加用户</button>
+            </div>
+          </div>
+          <div class="p-card" style="margin-top:12px">
+            <div class="row wrapflex" style="gap:8px">
+              <input class="p-input" id="adminSearch" style="max-width:280px" placeholder="搜索用户名或昵称" value="${esc(state.adminSearch)}" oninput="state.adminSearch=this.value;renderAdminList()" />
+              <div class="p-filter" style="margin:0">${filters.map(([k, name]) => `<button class="${state.adminFilter === k ? "on" : ""}" onclick="setFilter('${k}')">${name} ${counts[k]}</button>`).join("")}</div>
+            </div>
+            <div class="p-table-wrap" style="margin-top:10px">
+              <div class="p-thead"><span>账号</span><span>角色</span><span>状态</span><span>最后登录</span><span style="text-align:right">操作</span></div>
+              <div id="adminList">${userListHtml(filteredUsers())}</div>
+            </div>
+            <p class="p-hint" style="margin-top:8px">点击一行进入用户详情页；行内只保留查看与待审核的快速通过/拒绝。</p>
+          </div>
+        `);
+      }
+      function filteredUsers() {
+        const term = state.adminSearch.trim().toLowerCase();
+        return users.filter((u) => {
+          if (state.adminFilter === "pending" && u.status !== 2) return false;
+          if (state.adminFilter === "active" && u.status !== 1) return false;
+          if (state.adminFilter === "disabled" && u.status !== 0) return false;
+          if (term && !u.username.toLowerCase().includes(term) && !(u.nickname || "").toLowerCase().includes(term) && !(u.email || "").toLowerCase().includes(term)) return false;
+          return true;
+        });
+      }
+      function userListHtml(list) {
+        if (!list.length) return `<div class="p-empty">没有匹配的账号。</div>`;
+        return list
+          .map(
+            (u) => `<div class="p-trow ${u.status === 2 ? "pending" : ""}" onclick="openUserDetail(${u.id})">
+              <div class="c-account"><b>${esc(u.username)}</b><span class="p-small">${esc(u.nickname || "无昵称")}</span></div>
+              <div>${roleBadge(u.role)}</div>
+              <div>${statusBadge(u.status)}</div>
+              <div class="p-small">${fmt(u.lastLogin)}</div>
+              <div class="row" style="justify-content:flex-end;gap:4px">
+                ${u.status === 2 ? `<span class="pbtn primary" style="height:22px;font-size:11px" onclick="event.stopPropagation();approveUser(${u.id})">通过</span><span class="pbtn outline" style="height:22px;font-size:11px" onclick="event.stopPropagation();rejectUser(${u.id})">拒绝</span>` : ""}
+                <button class="pbtn outline" style="height:24px;font-size:11px" onclick="event.stopPropagation();openUserDetail(${u.id})">查看</button>
+              </div>
+            </div>`,
+          )
+          .join("");
+      }
+      function renderAdminList() {
+        const el = $("#adminList");
+        if (el) {
+          el.innerHTML = userListHtml(filteredUsers());
+          icons();
+        }
+      }
+      const rolePowers = {
+        super_admin: "可以管理所有用户、修改角色与注册策略；不能修改自己的角色或状态，系统始终保留至少一个正常超管。",
+        admin: "可以查看所有用户、审核注册、停用/启用与重置普通用户；不能操作系统管理员或超级管理员。",
+        user: "只能管理自己的昵称、密码与模型偏好，看不到管理端入口。",
+      };
+      function userDetailView() {
+        const me = state.currentUser;
+        if (!isAdmin(me)) {
+          return shell("", `<div class="p-card p-empty">没有访问权限（10003）。</div>`);
+        }
+        const u = users.find((x) => x.id === state.selectedId);
+        if (!u) {
+          return shell("", `<div class="p-card p-empty">用户不存在（10004）。<div class="p-actions" style="justify-content:center"><button class="pbtn outline" onclick="backToList()">返回用户管理</button></div></div>`);
+        }
+        const canManage = me.role === "super_admin" || (me.role === "admin" && u.role === "user");
+        const self = me.id === u.id;
+        const lastSuper = u.role === "super_admin" && u.status === 1 && users.filter((x) => x.role === "super_admin" && x.status === 1).length <= 1;
+        const reason = self ? "不能修改自己" : !canManage ? "管理员只能管理普通用户" : lastSuper ? "至少保留一个超级管理员" : "";
+        const audits = state.audits.filter((a) => a.targetId === u.id);
+        const noop = (why) => `disabled title="${esc(why)}"`;
+        return shell("", `
+          <div class="row" style="gap:8px;align-items:center">
+            <button class="pbtn outline" onclick="backToList()"><i data-lucide="arrow-left"></i>返回用户管理</button>
+            <span class="p-small">用户管理 / <b>${esc(u.username)}</b></span>
+          </div>
+          <div class="p-card" style="margin-top:10px">
+            <div class="row wrapflex" style="justify-content:space-between;align-items:flex-start;gap:12px">
+              <div class="row" style="gap:10px;align-items:flex-start">
+                <span class="p-avatar">${esc((u.username[0] || "?").toUpperCase())}</span>
+                <div>
+                  <div class="row wrapflex" style="gap:6px"><b style="font-size:17px">${esc(u.username)}</b>${roleBadge(u.role)}${statusBadge(u.status)}</div>
+                  <div class="p-sub">${esc(u.nickname || "无昵称")} · 用户 ID ${u.id} · 加入 ${fmt(u.createdAt)} · 最后登录 ${fmt(u.lastLogin)}</div>
+                </div>
+              </div>
+              <div class="row" style="gap:6px">
+                ${u.status === 2 ? `<button class="pbtn primary" onclick="approveUser(${u.id})"><i data-lucide="check"></i>通过审核</button><button class="pbtn outline" onclick="rejectUser(${u.id})">拒绝</button>` : ""}
+                <button class="pbtn outline" ${self ? noop("不能对自己执行，请到账号设置操作") : ""} onclick="openDialog({type:'forceLogout',userId:${u.id}})"><i data-lucide="log-out"></i>强制下线</button>
+              </div>
+            </div>
+            ${u.status === 2 ? `<div class="p-banner" style="margin-top:12px;margin-bottom:0"><i data-lucide="hourglass"></i><div>该账号在等待审核，通过前不能登录。通过后审计记录里会留下操作者与时间。</div></div>` : ""}
+            ${self ? `<div class="p-banner" style="margin-top:12px;margin-bottom:0"><i data-lucide="info"></i><div>这是你自己：角色与状态操作被禁用，请到账号设置修改自己的密码。</div></div>` : ""}
+            ${!self && !canManage ? `<div class="p-banner" style="margin-top:12px;margin-bottom:0"><i data-lucide="shield"></i><div>你只能查看该账号；管理员不能操作系统管理员或超级管理员。</div></div>` : ""}
+          </div>
+          <div class="p-detail-grid" style="margin-top:12px">
+            <div class="grid" style="gap:12px">
+              <div class="p-card">
+                <b style="font-size:13px">账号概览</b>
+                <div class="p-dl">
+                  <div><dt>用户名</dt><dd class="mono">${esc(u.username)}</dd></div>
+                  <div><dt>昵称</dt><dd>${esc(u.nickname || "无昵称")}</dd></div>
+                  <div><dt>邮箱</dt><dd>${esc(u.email || "未填写")}</dd></div>
+                  <div><dt>角色</dt><dd>${roleLabel(u.role)}</dd></div>
+                  <div><dt>状态</dt><dd>${statusLabel(u.status)}</dd></div>
+                  <div><dt>加入时间</dt><dd>${fmt(u.createdAt)}</dd></div>
+                  <div><dt>最后登录</dt><dd>${fmt(u.lastLogin)}</dd></div>
+                  <div><dt>密码上次修改</dt><dd>${fmt(u.passwordChanged)}</dd></div>
+                  <div><dt>需改密</dt><dd>${u.must ? "是（首次登录）" : "否"}</dd></div>
+                </div>
+              </div>
+              <div class="p-card">
+                <div class="row" style="justify-content:space-between"><b style="font-size:13px">操作记录</b><span class="p-small">${audits.length ? "最近 " + audits.length + " 条" : ""}</span></div>
+                <div class="p-audit">
+                  ${audits.length ? audits.slice(0, 6).map((a) => `<div class="p-audit-item"><span class="bullet"></span><div><b>${esc(actionLabel[a.action] || a.action)}</b> · ${esc(a.actor)}<small>${esc(a.detail)} · ${esc(a.at)}</small></div></div>`).join("") : `<div class="p-empty" style="padding:14px">暂无操作记录。注册、审核、角色、状态、重置密码与强制下线都会出现在这里。</div>`}
+                </div>
+                ${audits.length > 6 ? `<button class="pbtn outline" style="margin-top:10px" onclick="toast('示意：分页加载更多审计记录','info')">加载更多</button>` : ""}
+              </div>
+            </div>
+            <div class="grid" style="gap:12px">
+              <div class="p-card">
+                <b style="font-size:13px">权限说明</b>
+                <div class="p-cap">
+                  <div><span>当前角色</span><span>${roleLabel(u.role)}</span></div>
+                  <div><span>可以做什么</span><span>${rolePowers[u.role]}</span></div>
+                </div>
+              </div>
+              <div class="p-card">
+                <b style="font-size:13px">账户操作</b>
+                <p class="p-hint" style="margin-top:4px">这些操作都会让目标用户的旧令牌立即失效。</p>
+                <div class="p-actions">
+                  <button class="pbtn outline" ${!canManage || self ? noop(reason) : ""} onclick="openDialog({type:'role',userId:${u.id}})"><i data-lucide="shield"></i>修改角色</button>
+                  <button class="pbtn outline" ${!canManage || self ? noop(reason) : ""} onclick="openDialog({type:'reset',userId:${u.id}})"><i data-lucide="key-round"></i>重置密码</button>
+                </div>
+                <p class="p-hint" style="margin-top:6px">重置密码会生成一次性临时密码，并要求对方下次登录改密。</p>
+                ${reason ? `<p class="p-hint" style="margin-top:6px">不可用原因：${esc(reason)}。</p>` : ""}
+              </div>
+              <div class="p-card p-danger">
+                <b style="font-size:13px">危险区</b>
+                ${u.status === 2 ? `<p class="p-hint" style="margin-top:6px">待审核账号请用上方的「通过 / 拒绝」处理；拒绝后账号保持停用。</p>` : `<p class="p-hint" style="margin-top:6px">${u.status === 1 ? "停用后旧令牌立即失效，对方需要重新登录；账号数据与操作记录保留。" : "启用后账号可以重新登录。"}</p>
+                <button class="pbtn ${u.status === 1 ? "danger" : "outline"}" style="margin-top:8px" ${!canManage || self || (lastSuper && u.status === 1) ? noop(reason) : ""} onclick="openDialog({type:'status',userId:${u.id}})">
+                  ${u.status === 1 ? "停用账号" : "启用账号"}</button>`}
+                ${lastSuper && u.status === 1 ? `<p class="p-hint" style="margin-top:6px">这是最后一个正常状态的超级管理员，不能停用。</p>` : ""}
+              </div>
+            </div>
+          </div>
+        `);
+      }
+
+      /* ---------------- 原型事件 ---------------- */
+      function go(view) {
+        state.menuOpen = false;
+        if (!state.currentUser || (view === "admin" && state.currentUser.role !== "admin" && state.currentUser.role !== "super_admin")) {
+          state.view = "login";
+        } else {
+          state.view = view;
+        }
+        state.dialog = null;
+        renderProto();
+      }
+      function setMode(m) {
+        state.mode = m;
+        state.loginError = "";
+        state.registerError = "";
+        renderProto();
+      }
+      function doLogin() {
+        state.loginError = "";
+        const name = state.login.username.trim().toLowerCase();
+        const pass = state.login.password;
+        const u = users.find((x) => x.username === name);
+        state.fails[name] = (state.fails[name] || 0) + 1;
+        if (!u || u.password !== pass) {
+          if (state.fails[name] >= 3) {
+            state.loginError = "请求过于频繁，请 45 秒后再试（10005，Retry-After: 45）";
+          } else {
+            state.loginError = "用户名或密码不正确（20002）";
+          }
+          renderProto();
+          return;
+        }
+        if (u.status === 2) {
+          state.loginError = "账号待审核，管理员通过后即可登录（20009）";
+          renderProto();
+          return;
+        }
+        if (u.status === 0) {
+          state.loginError = "账号已停用，请联系管理员（20003）";
+          renderProto();
+          return;
+        }
+        state.fails[name] = 0;
+        state.currentUser = u;
+        state.login = { username: "", password: "" };
+        state.view = u.must ? "set-password" : "profile";
+        state.setPwd = { old: "", next: "", confirm: "" };
+        renderProto();
+        toast(u.must ? "首次登录：请先设置新密码" : "已登录", u.must ? "warn" : "ok");
+      }
+      function doRegister() {
+        state.registerError = "";
+        const username = state.register.username.trim().toLowerCase();
+        const nickname = state.register.nickname.trim();
+        const password = state.register.password;
+        if (!/^[a-z0-9_]{3,32}$/.test(username)) {
+          state.registerError = "用户名需为 3-32 位小写字母、数字或下划线";
+          renderProto();
+          return;
+        }
+        if (users.some((u) => u.username === username)) {
+          state.registerError = "用户名已被占用（20001）";
+          renderProto();
+          return;
+        }
+        const email = state.register.email.trim().toLowerCase();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          state.registerError = "请填写正确的邮箱地址";
+          renderProto();
+          return;
+        }
+        if (users.some((u) => (u.email || "").toLowerCase() === email)) {
+          state.registerError = "邮箱已被使用（20014）";
+          renderProto();
+          return;
+        }
+        if (password.length < 8 || password.length > 64) {
+          state.registerError = "密码至少 8 位（20004）";
+          renderProto();
+          return;
+        }
+        if (password === username) {
+          state.registerError = "密码不能与用户名相同（20004）";
+          renderProto();
+          return;
+        }
+        if (state.register.confirm !== password) {
+          state.registerError = "两次输入的密码不一致";
+          renderProto();
+          return;
+        }
+        if (state.policy === "closed") {
+          state.registerError = "注册未开放，请联系管理员（20010）";
+          renderProto();
+          return;
+        }
+        const u = {
+          id: state.nextId++,
+          username,
+          nickname,
+          role: "user",
+          email,
+          status: state.policy === "review" ? 2 : 1,
+          must: false,
+          password,
+          lastLogin: nowISO(),
+          createdAt: nowISO(),
+          passwordChanged: null,
+        };
+        users.push(u);
+        addAudit("user.register", u, JSON.stringify({ mode: state.policy, status: u.status }));
+        state.register = { username: "", nickname: "", email: "", password: "", confirm: "" };
+        if (u.status === 2) {
+          state.pendingName = username;
+          state.view = "pending";
+        } else {
+          state.currentUser = u;
+          state.view = "profile";
+          toast("注册成功", "ok");
+        }
+        renderDemo();
+        renderProto();
+      }
+      function doSetPassword() {
+        state.setError = "";
+        const u = state.currentUser;
+        if (!u) return;
+        if (state.setPwd.old !== u.password) {
+          state.setError = "当前密码不正确（20005）";
+          renderProto();
+          return;
+        }
+        if (state.setPwd.next.length < 8 || state.setPwd.next.length > 64) {
+          state.setError = "新密码长度需在 8-64 位之间（20004）";
+          renderProto();
+          return;
+        }
+        if (state.setPwd.next === state.setPwd.old) {
+          state.setError = "新密码不能与当前密码相同（20004）";
+          renderProto();
+          return;
+        }
+        if (state.setPwd.next !== state.setPwd.confirm) {
+          state.setError = "两次输入的新密码不一致";
+          renderProto();
+          return;
+        }
+        u.password = state.setPwd.next;
+        u.must = false;
+        u.passwordChanged = nowISO();
+        addAudit("user.password_change", u, "首次登录修改密码");
+        state.setPwd = { old: "", next: "", confirm: "" };
+        state.view = "profile";
+        renderProto();
+        toast("密码已更新，其他设备的登录已失效", "ok");
+      }
+      function logoutDemo() {
+        state.menuOpen = false;
+        state.currentUser = null;
+        state.view = "login";
+        state.mode = "login";
+        state.loginError = "";
+        state.dialog = null;
+        renderProto();
+      }
+      function actAs(role) {
+        state.menuOpen = false;
+        const find = role === "manager" ? "manager" : role === "alice" ? "alice" : "admin";
+        state.currentUser = users.find((u) => u.username === find) || users[0];
+        state.view = state.currentUser.role === "user" ? "profile" : "admin";
+        state.adminFilter = "all";
+        state.selectedId = null;
+        state.dialog = null;
+        renderProto();
+        toast(`已切换到 ${roleLabel(state.currentUser.role)} 视角`, "info");
+      }
+      function pendingAsAdmin() {
+        state.currentUser = users.find((u) => u.role === "super_admin");
+        state.adminFilter = "pending";
+        state.selectedId = users.find((u) => u.status === 2)?.id || null;
+        state.view = "user-detail";
+        renderProto();
+      }
+      function openUserDetail(id) {
+        state.selectedId = id;
+        state.view = "user-detail";
+        renderProto();
+      }
+      function backToList() {
+        state.view = "admin";
+        renderProto();
+      }
+      function setFilter(k) {
+        state.adminFilter = k;
+        renderProto();
+      }
+      function approveUser(id) {
+        const u = users.find((x) => x.id === id);
+        if (!u || u.status !== 2) {
+          toast("账号不在待审核状态（20013）", "bad");
+          return;
+        }
+        u.status = 1;
+        addAudit("user.approve", u, "待审核 → 正常");
+        state.selectedId = id;
+        renderProto();
+        toast("已通过审核", "ok");
+      }
+      function rejectUser(id) {
+        const u = users.find((x) => x.id === id);
+        if (!u || u.status !== 2) {
+          toast("账号不在待审核状态（20013）", "bad");
+          return;
+        }
+        u.status = 0;
+        addAudit("user.reject", u, "待审核 → 已停用");
+        state.selectedId = id;
+        renderProto();
+        toast("已拒绝，账号保持停用", "warn");
+      }
+
+      /* ---------------- 弹窗 ---------------- */
+      function openDialog(d) {
+        state.dialog = d;
+        renderProto();
+      }
+      function closeDialog() {
+        state.dialog = null;
+        renderProto();
+      }
+      function dialogView() {
+        const d = state.dialog;
+        if (!d) return "";
+        const target = d.userId ? users.find((u) => u.id === d.userId) : null;
+        let inner = "";
+        if (d.type === "create") {
+          if (!d.username && d.username !== "") d.username = "";
+          d.nickname = d.nickname || "";
+          d.email = d.email || "";
+          d.role = d.role || "user";
+          inner = `<h4>添加用户</h4><p>服务端生成一次性临时密码，用户首次登录必须改密。</p>
+            <div class="p-field"><span>用户名</span><input class="p-input" value="${esc(d.username)}" oninput="state.dialog.username=this.value" placeholder="zhang_san" /></div>
+            <div class="p-field"><span>昵称（可空）</span><input class="p-input" value="${esc(d.nickname)}" oninput="state.dialog.nickname=this.value" /></div>
+            <div class="p-field"><span>邮箱（必填，暂不做邮件验证）</span><input class="p-input" type="email" value="${esc(d.email)}" oninput="state.dialog.email=this.value" placeholder="name@example.com" /></div>
+            <div class="p-field"><span>角色</span><select class="p-select" onchange="state.dialog.role=this.value">
+              <option value="user" ${d.role === "user" ? "selected" : ""}>用户</option>
+              ${state.currentUser.role === "super_admin" ? `<option value="admin" ${d.role === "admin" ? "selected" : ""}>管理员</option>` : ""}
+            </select></div>
+            ${state.currentUser.role !== "super_admin" ? `<p class="p-hint" style="margin-top:6px">管理员只能创建普通用户；超级管理员由超管后续提升。</p>` : `<p class="p-hint" style="margin-top:6px">不能直接创建超级管理员。</p>`}
+            <div class="p-actions"><button class="pbtn outline" onclick="closeDialog()">取消</button><button class="pbtn primary" onclick="createUser()">创建</button></div>`;
+        } else if (d.type === "createResult") {
+          inner = `<h4>用户已创建</h4><p>把临时密码交给 <b>${esc(d.username)}</b>。关闭后无法再次查看。</p>
+            <div class="p-temp"><span class="mono">${esc(d.password)}</span><button class="pbtn outline" onclick="copyTemp('${esc(d.password)}')">复制</button></div>
+            <div class="callout c-warn" style="margin-top:10px;padding:8px 10px"><i data-lucide="triangle-alert"></i><div>临时密码只显示一次；用户首次登录会被要求改密。</div></div>
+            <div class="p-actions"><button class="pbtn primary" onclick="closeDialog()">我已记录</button></div>`;
+        } else if (d.type === "role") {
+          d.role = d.role || target.role;
+          inner = `<h4>修改角色</h4><p>${esc(target.username)}：${roleLabel(target.role)} → 新角色。修改后旧令牌立即失效，对方需重新登录。</p>
+            <div class="p-field"><span>目标角色</span><select class="p-select" onchange="state.dialog.role=this.value">
+              <option value="super_admin" ${d.role === "super_admin" ? "selected" : ""}>超级管理员</option>
+              <option value="admin" ${d.role === "admin" ? "selected" : ""}>管理员</option>
+              <option value="user" ${d.role === "user" ? "selected" : ""}>用户</option>
+            </select></div>
+            <div class="p-actions"><button class="pbtn outline" onclick="closeDialog()">取消</button><button class="pbtn primary" onclick="doRoleChange()">确认修改</button></div>`;
+        } else if (d.type === "status") {
+          const next = target.status === 1 ? 0 : 1;
+          inner = `<h4>${next === 0 ? "停用账号" : "启用账号"}</h4>
+            <p>${esc(target.username)} 将被${next === 0 ? "停用，旧令牌立即失效，对方下次请求要重新登录" : "启用，可重新登录"}。</p>
+            <div class="p-actions"><button class="pbtn outline" onclick="closeDialog()">取消</button><button class="pbtn ${next === 0 ? "danger" : "primary"}" onclick="doStatusChange()">${next === 0 ? "停用" : "启用"}</button></div>`;
+        } else if (d.type === "reset") {
+          inner = `<h4>重置密码</h4><p>为 ${esc(target.username)} 生成临时密码。提交后：旧令牌立即失效、下次登录必须改密。</p>
+            <div class="p-actions"><button class="pbtn outline" onclick="closeDialog()">取消</button><button class="pbtn primary" onclick="doReset()">生成临时密码</button></div>`;
+        } else if (d.type === "resetResult") {
+          inner = `<h4>临时密码已生成</h4><p>交给 ${esc(d.username)}。关闭后无法再次查看。</p>
+            <div class="p-temp"><span class="mono">${esc(d.password)}</span><button class="pbtn outline" onclick="copyTemp('${esc(d.password)}')">复制</button></div>
+            <div class="p-actions"><button class="pbtn primary" onclick="closeDialog()">我已记录</button></div>`;
+        } else if (d.type === "forceLogout") {
+          inner = `<h4>强制下线</h4><p>${esc(target.username)} 的所有旧令牌立即失效，需要重新登录；不会停用账号。</p>
+            <div class="p-actions"><button class="pbtn outline" onclick="closeDialog()">取消</button><button class="pbtn danger" onclick="doForceLogout()">强制下线</button></div>`;
+        } else if (d.type === "settings") {
+          d.mode = d.mode || state.policy;
+          inner = `<h4>注册设置</h4><p>改变立即生效；修改会写入审计。</p>
+            <div class="grid" style="gap:6px;margin-top:8px">
+              ${[["closed", "关闭注册", "登录页不显示注册入口"], ["open", "开放注册", "注册即登录"], ["review", "开放并需审核", "注册后待审核"]].map(([m, n, s]) => `<label class="row" style="gap:6px;font-size:12.5px"><input type="radio" name="mode" value="${m}" ${d.mode === m ? "checked" : ""} onchange="state.dialog.mode='${m}'" /><span><b>${n}</b><span class="p-small"> · ${s}</span></span></label>`).join("")}
+            </div>
+            <div class="p-actions"><button class="pbtn outline" onclick="closeDialog()">取消</button><button class="pbtn primary" onclick="saveSettings()">保存</button></div>`;
+        } else if (d.type === "editProfile") {
+          d.nickname = d.nickname === undefined ? state.currentUser.nickname : d.nickname;
+          d.email = d.email === undefined ? state.currentUser.email : d.email;
+          inner = `<h4>编辑资料</h4><p>邮箱用于联系与识别账号，本期不做邮件验证。</p>
+            <div class="p-field"><span>昵称（可空）</span><input class="p-input" value="${esc(d.nickname)}" oninput="state.dialog.nickname=this.value" /></div>
+            <div class="p-field"><span>邮箱（必填）</span><input class="p-input" type="email" value="${esc(d.email)}" oninput="state.dialog.email=this.value" /></div>
+            <div class="p-actions"><button class="pbtn outline" onclick="closeDialog()">取消</button><button class="pbtn primary" onclick="doEditProfile()">保存</button></div>`;
+        } else if (d.type === "changePassword") {
+          d.old = d.old || "";
+          d.next = d.next || "";
+          d.confirm = d.confirm || "";
+          inner = `<h4>修改密码</h4><p>必须验证当前密码；保存后其他设备会被登出。</p>
+            <div class="p-field"><span>当前密码</span><input class="p-input" type="password" value="${esc(d.old)}" oninput="state.dialog.old=this.value" /></div>
+            <div class="p-field"><span>新密码（8-64 位）</span><input class="p-input" type="password" value="${esc(d.next)}" oninput="state.dialog.next=this.value" /></div>
+            <div class="p-field"><span>确认新密码</span><input class="p-input" type="password" value="${esc(d.confirm)}" oninput="state.dialog.confirm=this.value" /></div>
+            <div class="p-actions"><button class="pbtn outline" onclick="closeDialog()">取消</button><button class="pbtn primary" onclick="doChangePassword()">保存</button></div>`;
+        } else if (d.type === "logoutAll") {
+          inner = `<h4>退出所有设备</h4><p>你的所有旧令牌立即失效，当前页面也会回到登录页。</p>
+            <div class="p-actions"><button class="pbtn outline" onclick="closeDialog()">取消</button><button class="pbtn danger" onclick="doLogoutAll()">退出所有设备</button></div>`;
+        }
+        return `<div class="p-dialog-wrap" onclick="if(event.target===this)closeDialog()"><div class="p-dialog">${inner}</div></div>`;
+      }
+      function copyTemp(v) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(v).then(() => toast("已复制临时密码", "ok")).catch(() => toast("请手动选中复制", "warn"));
+        } else {
+          toast("请手动选中复制", "warn");
+        }
+      }
+      function createUser() {
+        const d = state.dialog;
+        const username = (d.username || "").trim().toLowerCase();
+        if (!/^[a-z0-9_]{3,32}$/.test(username)) {
+          toast("用户名需为 3-32 位小写字母、数字或下划线", "bad");
+          return;
+        }
+        if (users.some((u) => u.username === username)) {
+          toast("用户名已被占用（20001）", "bad");
+          return;
+        }
+        const email = (d.email || "").trim().toLowerCase();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          toast("请填写正确的邮箱地址", "bad");
+          return;
+        }
+        if (users.some((u) => (u.email || "").toLowerCase() === email)) {
+          toast("邮箱已被使用（20014）", "bad");
+          return;
+        }
+        if (d.role === "admin" && state.currentUser.role !== "super_admin") {
+          toast("只有超级管理员能创建管理员", "bad");
+          return;
+        }
+        const password = "Tmp-" + Math.random().toString(36).slice(2, 10) + "A9";
+        const u = {
+          id: state.nextId++,
+          username,
+          nickname: d.nickname || "",
+          email,
+          role: d.role || "user",
+          status: 1,
+          must: true,
+          password,
+          lastLogin: null,
+          createdAt: nowISO(),
+          passwordChanged: null,
+        };
+        users.push(u);
+        addAudit("user.create", u, JSON.stringify({ role: u.role, must_change_password: true }));
+        state.dialog = { type: "createResult", username, password };
+        state.selectedId = u.id;
+        renderProto();
+        toast("用户已创建，临时密码只显示一次", "ok");
+      }
+      function doRoleChange() {
+        const d = state.dialog;
+        const u = users.find((x) => x.id === d.userId);
+        if (!u) return;
+        if (u.role === "super_admin" && d.role !== "super_admin" && u.status === 1 && users.filter((x) => x.role === "super_admin" && x.status === 1).length <= 1) {
+          toast("至少需要保留一个超级管理员（20008）", "bad");
+          return;
+        }
+        const from = u.role;
+        u.role = d.role;
+        addAudit("user.role_change", u, `${roleLabel(from)} → ${roleLabel(d.role)}`);
+        state.dialog = null;
+        renderProto();
+        toast("角色已更新，旧令牌已失效", "ok");
+      }
+      function doStatusChange() {
+        const d = state.dialog;
+        const u = users.find((x) => x.id === d.userId);
+        if (!u) return;
+        const next = u.status === 1 ? 0 : 1;
+        if (next === 0 && u.role === "super_admin" && users.filter((x) => x.role === "super_admin" && x.status === 1).length <= 1) {
+          toast("至少需要保留一个超级管理员（20008）", "bad");
+          return;
+        }
+        u.status = next;
+        addAudit("user.status_change", u, `${statusLabel(next === 1 ? 0 : 1)} → ${statusLabel(next)}`);
+        state.dialog = null;
+        renderProto();
+        toast(next === 1 ? "账号已启用" : "账号已停用，旧令牌已失效", "ok");
+      }
+      function doReset() {
+        const d = state.dialog;
+        const u = users.find((x) => x.id === d.userId);
+        if (!u) return;
+        const password = "Tmp-" + Math.random().toString(36).slice(2, 10) + "A9";
+        u.password = password;
+        u.must = true;
+        u.passwordChanged = nowISO();
+        addAudit("user.password_reset", u, JSON.stringify({ must_change_password: true }));
+        state.dialog = { type: "resetResult", username: u.username, password };
+        renderProto();
+      }
+      function doForceLogout() {
+        const d = state.dialog;
+        const u = users.find((x) => x.id === d.userId);
+        if (!u) return;
+        addAudit("user.force_logout", u, "token_version +1");
+        state.dialog = null;
+        renderProto();
+        toast("已强制下线，对方下次请求需重新登录", "ok");
+      }
+      function saveSettings() {
+        const d = state.dialog;
+        if (d.mode === state.policy) {
+          state.dialog = null;
+          renderProto();
+          return;
+        }
+        const from = state.policy;
+        state.policy = d.mode;
+        addAudit("settings.registration_change", null, `${policyLabel(from)} → ${policyLabel(d.mode)}`);
+        state.dialog = null;
+        renderDemo();
+        renderProto();
+        toast("注册策略已更新", "ok");
+      }
+      function doEditProfile() {
+        const d = state.dialog;
+        const u = state.currentUser;
+        if (!u) return;
+        const email = (d.email || "").trim().toLowerCase();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          toast("请填写正确的邮箱地址", "bad");
+          return;
+        }
+        if (users.some((x) => x.id !== u.id && (x.email || "").toLowerCase() === email)) {
+          toast("邮箱已被使用（20014）", "bad");
+          return;
+        }
+        u.nickname = (d.nickname || "").trim();
+        u.email = email;
+        state.dialog = null;
+        renderProto();
+        toast("资料已更新", "ok");
+      }
+      function doChangePassword() {
+        const d = state.dialog;
+        const u = state.currentUser;
+        if (!u) return;
+        if (d.old !== u.password) {
+          toast("当前密码不正确（20005）", "bad");
+          return;
+        }
+        if (d.next.length < 8) {
+          toast("新密码至少 8 位（20004）", "bad");
+          return;
+        }
+        if (d.next !== d.confirm) {
+          toast("两次输入的新密码不一致", "bad");
+          return;
+        }
+        u.password = d.next;
+        u.must = false;
+        u.passwordChanged = nowISO();
+        addAudit("user.password_change", u, "用户自行修改密码");
+        state.dialog = null;
+        renderProto();
+        toast("密码已更新，其他设备已登出", "ok");
+      }
+      function doLogoutAll() {
+        const u = state.currentUser;
+        addAudit("user.password_change", u, "退出所有设备");
+        state.dialog = null;
+        logoutDemo();
+        toast("已退出所有设备", "ok");
+      }
+
+      /* 初始化 */
+      renderDemo();
+      renderProto();
+      icons();
+    </script>
+  </body>
+</html>

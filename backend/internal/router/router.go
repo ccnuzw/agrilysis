@@ -91,6 +91,7 @@ func registerAuthRoutes(v1 *gin.RouterGroup, d Deps) {
 	rateLimited := middleware.RateLimit(d.AuthLimiter, "auth:ip")
 	v1.POST("/auth/register", rateLimited, authHandler.Register)
 	v1.POST("/auth/login", rateLimited, authHandler.Login)
+	v1.GET("/auth/registration-policy", authHandler.RegistrationPolicy)
 
 	authed := v1.Group("", middleware.Auth(d.Config.Auth.Secret, d.Config.Auth.Issuer, d.AuthStore))
 	authed.GET("/auth/profile", authHandler.Profile)
@@ -126,6 +127,7 @@ func registerModelProviderRoutes(authed *gin.RouterGroup, d Deps) {
 	admin := authed.Group("/admin", middleware.RequireRole(model.RoleAdmin, model.RoleSuperAdmin))
 	admin.GET("/model-providers", providerHandler.List)
 	admin.POST("/model-providers", providerHandler.Create)
+	admin.PUT("/model-providers/order", providerHandler.Reorder)
 	admin.GET("/model-providers/:id", providerHandler.Get)
 	admin.PATCH("/model-providers/:id", providerHandler.Update)
 	admin.DELETE("/model-providers/:id", providerHandler.Delete)
@@ -143,9 +145,18 @@ func registerAdminRoutes(authed *gin.RouterGroup, d Deps) {
 	admin := authed.Group("/admin", middleware.RequireRole(model.RoleAdmin, model.RoleSuperAdmin))
 	userAdminHandler := handler.NewUserAdminHandler(d.UserAdmin)
 	admin.GET("/users", userAdminHandler.List)
+	admin.GET("/users/stats", userAdminHandler.Stats)
+	admin.POST("/users", userAdminHandler.Create)
+	admin.GET("/users/:id", userAdminHandler.Get)
 	admin.PATCH("/users/:id/role", userAdminHandler.UpdateRole)
 	admin.PATCH("/users/:id/status", userAdminHandler.UpdateStatus)
+	admin.POST("/users/:id/approve", userAdminHandler.Approve)
+	admin.POST("/users/:id/reject", userAdminHandler.Reject)
 	admin.POST("/users/:id/reset-password", userAdminHandler.ResetPassword)
+	admin.POST("/users/:id/logout", userAdminHandler.ForceLogout)
+	admin.GET("/users/:id/audit", userAdminHandler.Audit)
+	admin.GET("/settings/registration", userAdminHandler.GetRegistration)
+	admin.PUT("/settings/registration", userAdminHandler.UpdateRegistration)
 }
 
 // ginMode 把配置里的模式转成 gin 常量。

@@ -8,6 +8,8 @@ import (
 
 	"gorm.io/gorm"
 
+	"github.com/jackc/pgx/v5/pgconn"
+
 	"github.com/ccnuzw/agrilysis/internal/model"
 )
 
@@ -30,30 +32,94 @@ func NewUserRepo(db *DB) *UserRepo {
 // Create 插入一个用户，并把自增主键回填到 u.ID。
 //
 // 第一个用户（表为空）在事务内提升为 super_admin；已有用户时按传入角色
-// （空则 user）创建。用户名重复时返回 ErrConflict，由 service 翻成「用户名已被占用」。
-func (r *UserRepo) Create(ctx context.Context, u *model.User) error {
+// （空则 user）创建。用户名重复返回 ErrConflict，邮箱重复返回 ErrEmailTaken。
+// audit 不为空时与创建同事务写入。
+func (r *UserRepo) Create(ctx context.Context, u *model.User, audit *model.UserAuditLog, allowBootstrap bool) error {
 	err := r.db.WithTx(ctx, func(tx *gorm.DB) error {
-		if err := tx.Exec("SELECT pg_advisory_xact_lock(?)", firstUserLockKey).Error; err != nil {
-			return fmt.Errorf("获取首个用户锁失败: %w", err)
+		if err := lockFirstUser(tx); err != nil {
+			return err
 		}
+		if err := assignInitialRole(tx, u, allowBootstrap); err != nil {
+			return err
+		}
+		if err := ensureEmailAvailable(tx, u.Email); err != nil {
+			return err
+		}
+		if err := tx.Create(u).Error; err != nil {
+			return err
+		}
+		return insertUserAudit(tx, u, audit)
+	})
+	if err == nil {
+		return nil
+	}
+	return translateUserUnique(err)
+}
+
+// lockFirstUser 用事务级 advisory lock 串行化「首个用户」的计数与创建。
+func lockFirstUser(tx *gorm.DB) error {
+	if err := tx.Exec("SELECT pg_advisory_xact_lock(?)", firstUserLockKey).Error; err != nil {
+		return fmt.Errorf("获取首个用户锁失败: %w", err)
+	}
+	return nil
+}
+
+// assignInitialRole 在允许引导时把空表里的第一个用户提升为超级管理员。
+func assignInitialRole(tx *gorm.DB, u *model.User, allowBootstrap bool) error {
+	if allowBootstrap {
 		var count int64
 		if err := tx.Model(&model.User{}).Count(&count).Error; err != nil {
 			return fmt.Errorf("统计用户数失败: %w", err)
 		}
 		if count == 0 {
 			u.Role = model.RoleSuperAdmin
-		} else if u.Role == "" {
-			u.Role = model.RoleUser
 		}
-		return tx.Create(u).Error
-	})
-	if err == nil {
+	}
+	if u.Role == "" {
+		u.Role = model.RoleUser
+	}
+	return nil
+}
+
+// ensureEmailAvailable 在插入前检查邮箱占用。
+//
+// GORM 的 TranslateError 会把唯一冲突折成 ErrDuplicatedKey，拿不到约束名；
+// 这里先查一次邮箱占用，保证正常路径能返回「邮箱已被使用」而不是用户名冲突。
+func ensureEmailAvailable(tx *gorm.DB, email string) error {
+	if email == "" {
 		return nil
 	}
-	if errors.Is(err, gorm.ErrDuplicatedKey) {
-		return model.ErrConflict
+	var count int64
+	if err := tx.Model(&model.User{}).Where("email = ?", email).Count(&count).Error; err != nil {
+		return err
 	}
-	return fmt.Errorf("创建用户失败: %w", err)
+	if count > 0 {
+		return model.ErrEmailTaken
+	}
+	return nil
+}
+
+// insertUserAudit 填充审计目标信息；自助注册没有独立操作者时记账成用户自己。
+func insertUserAudit(tx *gorm.DB, u *model.User, audit *model.UserAuditLog) error {
+	if audit == nil {
+		return nil
+	}
+	audit.TargetUserID = u.ID
+	audit.TargetUsername = u.Username
+	if audit.ActorID == 0 {
+		audit.ActorID = u.ID
+		audit.ActorName = u.Username
+	}
+	return insertAuditTx(tx, audit)
+}
+
+// CountUsers 返回用户总数，用于判断是否处于首次部署。
+func (r *UserRepo) CountUsers(ctx context.Context) (int64, error) {
+	var count int64
+	if err := r.db.Gorm().WithContext(ctx).Model(&model.User{}).Count(&count).Error; err != nil {
+		return 0, fmt.Errorf("统计用户数失败: %w", err)
+	}
+	return count, nil
 }
 
 // GetByUsername 按登录名查用户；不存在返回 ErrNotFound。
@@ -83,24 +149,25 @@ func (r *UserRepo) GetByID(ctx context.Context, id uint64) (*model.User, error) 
 }
 
 // GetAuthState 返回鉴权中间件需要的轻量状态，避免把整行用户读出来。
-func (r *UserRepo) GetAuthState(ctx context.Context, id uint64) (version int64, role string, status int16, err error) {
+func (r *UserRepo) GetAuthState(ctx context.Context, id uint64) (version int64, role string, status int16, mustChange bool, err error) {
 	var row struct {
-		TokenVersion int64
-		Role         string
-		Status       int16
+		TokenVersion       int64
+		Role               string
+		Status             int16
+		MustChangePassword bool
 	}
 	err = r.db.Gorm().WithContext(ctx).
 		Model(&model.User{}).
-		Select("token_version, role, status").
+		Select("token_version, role, status, must_change_password").
 		Where("id = ?", id).
 		Take(&row).Error
 	if err == nil {
-		return row.TokenVersion, row.Role, row.Status, nil
+		return row.TokenVersion, row.Role, row.Status, row.MustChangePassword, nil
 	}
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return 0, "", 0, model.ErrNotFound
+		return 0, "", 0, false, model.ErrNotFound
 	}
-	return 0, "", 0, fmt.Errorf("读取鉴权状态失败: %w", err)
+	return 0, "", 0, false, fmt.Errorf("读取鉴权状态失败: %w", err)
 }
 
 // TouchLogin 刷新最后登录时间。登录成功后调用，失败不影响登录结果本身。
@@ -113,36 +180,53 @@ func (r *UserRepo) TouchLogin(ctx context.Context, id uint64, at time.Time) erro
 	return nil
 }
 
-// UpdateProfile 更新昵称。
-func (r *UserRepo) UpdateProfile(ctx context.Context, id uint64, nickname string) error {
-	err := r.db.Gorm().WithContext(ctx).Model(&model.User{}).
-		Where("id = ?", id).Update("nickname", nickname).Error
-	if err != nil {
-		return fmt.Errorf("更新昵称失败: %w", err)
-	}
-	return nil
+// UpdateProfile 更新昵称与邮箱；邮箱冲突返回 ErrEmailTaken。
+func (r *UserRepo) UpdateProfile(ctx context.Context, id uint64, nickname, email string) error {
+	return r.db.WithTx(ctx, func(tx *gorm.DB) error {
+		var count int64
+		if err := tx.Model(&model.User{}).
+			Where("email = ? AND id <> ?", email, id).Count(&count).Error; err != nil {
+			return err
+		}
+		if count > 0 {
+			return model.ErrEmailTaken
+		}
+		return tx.Model(&model.User{}).Where("id = ?", id).
+			Updates(map[string]any{"nickname": nickname, "email": email}).Error
+	})
 }
 
-// UpdatePassword 写入新密码哈希并递增令牌版本，旧令牌立即失效。
-func (r *UserRepo) UpdatePassword(ctx context.Context, id uint64, hash string, at time.Time) error {
-	err := r.db.Gorm().WithContext(ctx).Model(&model.User{}).
-		Where("id = ?", id).
-		Updates(map[string]any{
-			"password_hash":       hash,
-			"password_changed_at": at,
-			"token_version":       gorm.Expr("token_version + 1"),
-		}).Error
+// UpdatePassword 写入新密码哈希、递增令牌版本，并按 mustChange 设置首登改密标记。
+//
+// audit 不为空时与更新同事务写入。
+func (r *UserRepo) UpdatePassword(ctx context.Context, id uint64, hash string, at time.Time, mustChange bool, audit *model.UserAuditLog) error {
+	err := r.db.WithTx(ctx, func(tx *gorm.DB) error {
+		if err := tx.Model(&model.User{}).Where("id = ?", id).
+			Updates(map[string]any{
+				"password_hash":        hash,
+				"password_changed_at":  at,
+				"token_version":        gorm.Expr("token_version + 1"),
+				"must_change_password": mustChange,
+			}).Error; err != nil {
+			return err
+		}
+		return insertAuditTx(tx, audit)
+	})
 	if err != nil {
 		return fmt.Errorf("更新密码失败: %w", err)
 	}
 	return nil
 }
 
-// IncrementTokenVersion 吊销该用户的全部令牌。
-func (r *UserRepo) IncrementTokenVersion(ctx context.Context, id uint64) error {
-	err := r.db.Gorm().WithContext(ctx).Model(&model.User{}).
-		Where("id = ?", id).
-		UpdateColumn("token_version", gorm.Expr("token_version + 1")).Error
+// IncrementTokenVersion 吊销该用户的全部令牌；audit 不为空时同事务写入。
+func (r *UserRepo) IncrementTokenVersion(ctx context.Context, id uint64, audit *model.UserAuditLog) error {
+	err := r.db.WithTx(ctx, func(tx *gorm.DB) error {
+		if err := tx.Model(&model.User{}).Where("id = ?", id).
+			UpdateColumn("token_version", gorm.Expr("token_version + 1")).Error; err != nil {
+			return err
+		}
+		return insertAuditTx(tx, audit)
+	})
 	if err != nil {
 		return fmt.Errorf("递增令牌版本失败: %w", err)
 	}
@@ -154,7 +238,7 @@ func (r *UserRepo) List(ctx context.Context, filter model.UserListFilter) ([]mod
 	query := r.db.Gorm().WithContext(ctx).Model(&model.User{})
 	if filter.Query != "" {
 		like := "%" + filter.Query + "%"
-		query = query.Where("username ILIKE ? OR nickname ILIKE ?", like, like)
+		query = query.Where("username ILIKE ? OR nickname ILIKE ? OR email ILIKE ?", like, like, like)
 	}
 	if filter.Role != "" {
 		query = query.Where("role = ?", filter.Role)
@@ -179,22 +263,60 @@ func (r *UserRepo) List(ctx context.Context, filter model.UserListFilter) ([]mod
 	return users, total, nil
 }
 
-// SetStatus 停用或启用用户。
-func (r *UserRepo) SetStatus(ctx context.Context, id uint64, status int16) error {
-	err := r.db.Gorm().WithContext(ctx).Model(&model.User{}).
-		Where("id = ?", id).Update("status", status).Error
-	if err != nil {
-		return fmt.Errorf("更新用户状态失败: %w", err)
+// Stats 返回各状态用户数。
+func (r *UserRepo) Stats(ctx context.Context) (model.UserStats, error) {
+	var rows []struct {
+		Status int16
+		Count  int64
 	}
-	return nil
+	err := r.db.Gorm().WithContext(ctx).Model(&model.User{}).
+		Select("status, COUNT(*) AS count").Group("status").Scan(&rows).Error
+	if err != nil {
+		return model.UserStats{}, fmt.Errorf("统计用户状态失败: %w", err)
+	}
+	var stats model.UserStats
+	for _, row := range rows {
+		stats.Total += row.Count
+		switch row.Status {
+		case model.UserStatusActive:
+			stats.Active = row.Count
+		case model.UserStatusDisabled:
+			stats.Disabled = row.Count
+		case model.UserStatusPending:
+			stats.Pending = row.Count
+		}
+	}
+	return stats, nil
 }
 
-// SetRole 修改用户角色。
-func (r *UserRepo) SetRole(ctx context.Context, id uint64, role string) error {
-	err := r.db.Gorm().WithContext(ctx).Model(&model.User{}).
-		Where("id = ?", id).Update("role", role).Error
+// SetStatus 停用或启用用户；停用时吊销旧令牌；audit 不为空时同事务写入。
+func (r *UserRepo) SetStatus(ctx context.Context, id uint64, status int16, audit *model.UserAuditLog) error {
+	fields := map[string]any{"status": status}
+	if status == model.UserStatusDisabled {
+		fields["token_version"] = gorm.Expr("token_version + 1")
+	}
+	return r.updateWithAudit(ctx, id, fields, audit, "更新用户状态失败")
+}
+
+// SetRole 修改用户角色并吊销旧令牌；audit 不为空时同事务写入。
+func (r *UserRepo) SetRole(ctx context.Context, id uint64, role string, audit *model.UserAuditLog) error {
+	fields := map[string]any{
+		"role":          role,
+		"token_version": gorm.Expr("token_version + 1"),
+	}
+	return r.updateWithAudit(ctx, id, fields, audit, "更新用户角色失败")
+}
+
+// updateWithAudit 在事务里更新字段并写审计。
+func (r *UserRepo) updateWithAudit(ctx context.Context, id uint64, fields map[string]any, audit *model.UserAuditLog, label string) error {
+	err := r.db.WithTx(ctx, func(tx *gorm.DB) error {
+		if err := tx.Model(&model.User{}).Where("id = ?", id).Updates(fields).Error; err != nil {
+			return err
+		}
+		return insertAuditTx(tx, audit)
+	})
 	if err != nil {
-		return fmt.Errorf("更新用户角色失败: %w", err)
+		return fmt.Errorf("%s: %w", label, err)
 	}
 	return nil
 }
@@ -209,4 +331,19 @@ func (r *UserRepo) CountActiveSuperAdmins(ctx context.Context) (int64, error) {
 		return 0, fmt.Errorf("统计超级管理员失败: %w", err)
 	}
 	return count, nil
+}
+
+// translateUserUnique 把用户表的唯一冲突翻译成业务哨兵。
+func translateUserUnique(err error) error {
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+		if pgErr.ConstraintName == "uniq_users_email" {
+			return model.ErrEmailTaken
+		}
+		return model.ErrConflict
+	}
+	if errors.Is(err, gorm.ErrDuplicatedKey) {
+		return model.ErrConflict
+	}
+	return err
 }

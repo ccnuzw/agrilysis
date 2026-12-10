@@ -29,7 +29,7 @@ func (h *AuthHandler) Register(c *gin.Context) {
 		response.Fail(c, errcode.ErrBadRequest.WithMsg("请填写用户名和密码"))
 		return
 	}
-	result, err := h.svc.Register(c.Request.Context(), req.Username, req.Password, req.Nickname)
+	result, err := h.svc.Register(c.Request.Context(), req.Username, req.Email, req.Password, req.Nickname)
 	if err != nil {
 		response.Fail(c, err)
 		return
@@ -50,6 +50,16 @@ func (h *AuthHandler) Login(c *gin.Context) {
 		return
 	}
 	response.OK(c, result)
+}
+
+// RegistrationPolicy 返回公开的注册策略，供登录页决定是否显示注册入口。
+func (h *AuthHandler) RegistrationPolicy(c *gin.Context) {
+	policy, err := h.svc.RegistrationPolicy(c.Request.Context())
+	if err != nil {
+		response.Fail(c, err)
+		return
+	}
+	response.OK(c, policy)
 }
 
 // Profile 返回当前登录用户。

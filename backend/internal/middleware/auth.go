@@ -19,9 +19,24 @@ const bearerPrefix = "bearer "
 
 // UserStateStore 是鉴权中间件校验令牌版本与账号状态所需的最小数据能力。
 //
-// 由 repository.UserRepo 实现；中间件只声明自己用得到的三个字段，不依赖整个用户模型。
+// 由 repository.UserRepo 实现；中间件只声明自己用得到的字段，不依赖整个用户模型。
 type UserStateStore interface {
-	GetAuthState(ctx context.Context, id uint64) (version int64, role string, status int16, err error)
+	GetAuthState(ctx context.Context, id uint64) (version int64, role string, status int16, mustChange bool, err error)
+}
+
+// mustChangeAllowed 是首登强制改密期间仍然放行的接口。
+//
+// 只放行「自救」所需：查看自己的资料、改密码、退出所有设备。
+// 新增任何账号自救接口时，必须同步加到这张表里，否则会被 20011 挡住。
+func mustChangeAllowed(method, path string) bool {
+	switch method + " " + path {
+	case "GET /api/v1/auth/profile",
+		"POST /api/v1/auth/password",
+		"POST /api/v1/auth/logout-all":
+		return true
+	default:
+		return false
+	}
 }
 
 // Auth 校验令牌，通过后把用户身份写进上下文。
@@ -45,9 +60,13 @@ func Auth(secret, issuer string, stores ...UserStateStore) gin.HandlerFunc {
 			return
 		}
 
-		role, err := resolveAuthRole(c.Request.Context(), store, claims)
+		role, mustChange, err := resolveAuthRole(c.Request.Context(), store, claims)
 		if err != nil {
 			response.Fail(c, err)
+			return
+		}
+		if mustChange && !mustChangeAllowed(c.Request.Method, c.Request.URL.Path) {
+			response.Fail(c, errcode.ErrMustChangePassword)
 			return
 		}
 		c.Set(reqctx.UserID, claims.UserID)
@@ -57,28 +76,31 @@ func Auth(secret, issuer string, stores ...UserStateStore) gin.HandlerFunc {
 	}
 }
 
-// resolveAuthRole 校验令牌版本与账号状态，并返回以库为准的角色。
+// resolveAuthRole 校验令牌版本与账号状态，并返回以库为准的角色与首登改密标记。
 //
 // store 为 nil 时只信任令牌里的角色，供单项测试使用；生产装配总会传入仓储。
-func resolveAuthRole(ctx context.Context, store UserStateStore, claims token.Claims) (string, error) {
+func resolveAuthRole(ctx context.Context, store UserStateStore, claims token.Claims) (string, bool, error) {
 	if store == nil {
-		return claims.Role, nil
+		return claims.Role, false, nil
 	}
-	version, role, status, err := store.GetAuthState(ctx, claims.UserID)
+	version, role, status, mustChange, err := store.GetAuthState(ctx, claims.UserID)
 	if err != nil {
 		if errors.Is(err, model.ErrNotFound) {
-			return "", errcode.ErrUnauthorized
+			return "", false, errcode.ErrUnauthorized
 		}
-		return "", errcode.ErrDependencyUnavailable
+		return "", false, errcode.ErrDependencyUnavailable
 	}
 	// 版本不一致说明令牌已被吊销：改密码、停用或退出所有设备后旧令牌立刻失效。
 	if version != claims.Version {
-		return "", errcode.ErrUnauthorized
+		return "", false, errcode.ErrUnauthorized
+	}
+	if status == model.UserStatusPending {
+		return "", false, errcode.ErrUserPending
 	}
 	if status != model.UserStatusActive {
-		return "", errcode.ErrUserDisabled
+		return "", false, errcode.ErrUserDisabled
 	}
-	return role, nil
+	return role, mustChange, nil
 }
 
 // RequireRole 要求当前用户具备指定角色之一；必须挂在 Auth 之后。

@@ -1,4 +1,11 @@
-import { PencilIcon, PlusIcon, Trash2Icon, TriangleAlertIcon } from "lucide-react";
+import {
+  GripVerticalIcon,
+  PencilIcon,
+  PlusIcon,
+  Trash2Icon,
+  TriangleAlertIcon,
+} from "lucide-react";
+import { Reorder, useDragControls } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -6,6 +13,7 @@ import {
   createProvider,
   deleteProvider,
   listProviders,
+  reorderModelProviders,
   setProviderEnabled,
   syncProvider,
   testProvider,
@@ -48,7 +56,7 @@ const EMPTY_FORM: ModelProviderInput = {
 /**
  * 模型供应商管理页：供应商增删改查、同步模型、测试连通性。
  *
- * API Key 只提交给后端加密保存，列表与编辑回显都只显示「已配置 / 缺失」。
+ * API Key 只提交给后端加密保存；列表只提示缺失，详情回显脱敏后的前 4 位与后 4 位，完整明文不出后端。
  */
 export function ModelProvidersPage() {
   const [state, setState] = useState<LoadState>("loading");
@@ -62,6 +70,7 @@ export function ModelProvidersPage() {
 
   const detailRef = useRef<HTMLElement | null>(null);
   const loadSeq = useRef(0);
+  const reorderSeq = useRef(0);
 
   /** 标记 / 清除进行中的操作；用集合保证并发操作互不覆盖。 */
   function markBusy(id: number, busy: boolean) {
@@ -138,6 +147,19 @@ export function ModelProvidersPage() {
         detailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
       });
     }
+  }
+
+  /** 拖拽结束后的新顺序：先乐观更新界面，再提交服务端。 */
+  function handleReorder(next: ModelProvider[]) {
+    setProviders(next);
+    const seq = ++reorderSeq.current;
+    reorderModelProviders(next.map((item) => item.id)).catch(() => {
+      // 请求层已经弹过错误提示；这里只在仍是最新一次排序时拉回服务端顺序，
+      // 避免旧请求的失败把刚拖好的顺序又改回去。
+      if (seq === reorderSeq.current) {
+        load();
+      }
+    });
   }
 
   /** 打开新增对话框。 */
@@ -249,9 +271,14 @@ export function ModelProvidersPage() {
           <Card size="sm">
             <CardHeader className="grid-cols-[1fr_auto] items-center">
               <CardTitle className="text-[0.95rem]">模型供应商</CardTitle>
-              <Button size="sm" onClick={openCreate}>
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                aria-label="添加供应商"
+                title="添加供应商"
+                onClick={openCreate}
+              >
                 <PlusIcon />
-                添加供应商
               </Button>
             </CardHeader>
             <CardContent className="flex flex-col gap-3">
@@ -283,97 +310,31 @@ export function ModelProvidersPage() {
                 </div>
               )}
 
-              {state === "ok" &&
-                providers.map((provider) => {
-                  const protocolLabel =
-                    provider.protocol === "anthropic" ? "Anthropic" : "OpenAI 兼容";
-                  const result = results[provider.id];
-                  return (
-                    <div
+              {state === "ok" && (
+                <Reorder.Group
+                  as="div"
+                  axis="y"
+                  values={providers}
+                  onReorder={handleReorder}
+                  className="flex flex-col gap-3"
+                >
+                  {providers.map((provider) => (
+                    <ProviderRow
                       key={provider.id}
-                      className={cn(
-                        "flex min-w-0 cursor-pointer flex-col gap-1 rounded-lg border px-2.5 py-2 transition-colors",
-                        selectedProviderID === provider.id
-                          ? "border-primary/40 bg-accent/50"
-                          : "border-border hover:bg-accent/30",
-                      )}
-                      onClick={() => selectProvider(provider.id)}
-                    >
-                      <div className="flex min-w-0 items-center gap-2">
-                        <button
-                          type="button"
-                          className="min-w-0 flex-1 truncate text-left text-[0.85rem] font-medium"
-                          title={provider.name}
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            selectProvider(provider.id);
-                          }}
-                        >
-                          {provider.name}
-                        </button>
-                        <Switch
-                          checked={provider.enabled}
-                          disabled={busyIDs.has(provider.id)}
-                          label={provider.enabled ? "停用供应商" : "启用供应商"}
-                          onCheckedChange={() => runToggleProvider(provider)}
-                        />
-                      </div>
-                      <div className="flex min-w-0 items-center gap-1.5">
-                        <span
-                          className="min-w-0 flex-1 truncate text-[0.68rem] text-muted-foreground"
-                          title={`${protocolLabel} · ${provider.enabled_model_count}/${provider.model_count} 已开放`}
-                        >
-                          {protocolLabel}
-                          <span className="mx-1">·</span>
-                          <span className="font-medium text-foreground tabular-nums">
-                            {provider.enabled_model_count}/{provider.model_count}
-                          </span>{" "}
-                          已开放
-                        </span>
-                        {!provider.has_api_key && (
-                          <span
-                            className="inline-flex shrink-0 text-destructive"
-                            role="img"
-                            title="API Key 缺失"
-                            aria-label="API Key 缺失"
-                          >
-                            <TriangleAlertIcon className="size-3" />
-                          </span>
-                        )}
-                        <div
-                          className="flex shrink-0 items-center"
-                          onClick={(event) => event.stopPropagation()}
-                        >
-                          <TestStatusButton
-                            testing={testingIDs.has(provider.id)}
-                            result={result}
-                            onClick={() => runTest(provider)}
-                            title="测试供应商"
-                          />
-                          <Button
-                            size="icon-xs"
-                            variant="ghost"
-                            aria-label="编辑供应商"
-                            title="编辑供应商"
-                            onClick={() => openEdit(provider)}
-                          >
-                            <PencilIcon />
-                          </Button>
-                          <Button
-                            size="icon-xs"
-                            variant="ghost"
-                            aria-label="删除供应商"
-                            title="删除供应商"
-                            disabled={busyIDs.has(provider.id)}
-                            onClick={() => setDeleteTarget(provider)}
-                          >
-                            <Trash2Icon />
-                          </Button>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
+                      provider={provider}
+                      selected={selectedProviderID === provider.id}
+                      busy={busyIDs.has(provider.id)}
+                      testing={testingIDs.has(provider.id)}
+                      result={results[provider.id]}
+                      onSelect={() => selectProvider(provider.id)}
+                      onToggle={() => runToggleProvider(provider)}
+                      onTest={() => runTest(provider)}
+                      onEdit={() => openEdit(provider)}
+                      onDelete={() => setDeleteTarget(provider)}
+                    />
+                  ))}
+                </Reorder.Group>
+              )}
             </CardContent>
           </Card>
         </aside>
@@ -517,5 +478,140 @@ export function ModelProvidersPage() {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+/**
+ * 左侧供应商卡片。
+ *
+ * 拖拽只从左侧手柄开始：整卡点击是选中，开关与操作按钮各自响应，互不抢指针。
+ * Reorder.Item 自带 Tab 焦点，空格抓起后可用上下方向键调整，键盘用户也能排序。
+ */
+function ProviderRow({
+  provider,
+  selected,
+  busy,
+  testing,
+  result,
+  onSelect,
+  onToggle,
+  onTest,
+  onEdit,
+  onDelete,
+}: {
+  /** 供应商配置。 */
+  provider: ModelProvider;
+  /** 是否是当前选中项。 */
+  selected: boolean;
+  /** 是否有进行中的操作。 */
+  busy: boolean;
+  /** 是否正在测试。 */
+  testing: boolean;
+  /** 最近一次测试结果。 */
+  result?: ModelTestResult;
+  /** 选中该供应商。 */
+  onSelect: () => void;
+  /** 切换启用状态。 */
+  onToggle: () => void;
+  /** 测试供应商。 */
+  onTest: () => void;
+  /** 打开编辑对话框。 */
+  onEdit: () => void;
+  /** 打开删除确认。 */
+  onDelete: () => void;
+}) {
+  const dragControls = useDragControls();
+  const protocolLabel = provider.protocol === "anthropic" ? "Anthropic" : "OpenAI 兼容";
+
+  return (
+    <Reorder.Item
+      as="div"
+      value={provider}
+      dragListener={false}
+      dragControls={dragControls}
+      className={cn(
+        "flex min-w-0 cursor-pointer flex-col gap-1 rounded-lg border bg-card px-2.5 py-2 transition-colors",
+        selected ? "border-primary/40 bg-accent/50" : "border-border hover:bg-accent/30",
+      )}
+      onClick={onSelect}
+    >
+      <div className="flex min-w-0 items-center gap-1.5">
+        <button
+          type="button"
+          className="shrink-0 cursor-grab touch-none rounded-sm p-0.5 text-muted-foreground hover:text-foreground active:cursor-grabbing"
+          aria-label={`拖动排序：${provider.name}`}
+          title="拖动排序；聚焦后按空格抓起，再用上下方向键调整"
+          onPointerDown={(event) => {
+            event.stopPropagation();
+            dragControls.start(event);
+          }}
+          onClick={(event) => event.stopPropagation()}
+        >
+          <GripVerticalIcon className="size-3.5" />
+        </button>
+        <button
+          type="button"
+          className="min-w-0 flex-1 truncate text-left text-[0.85rem] font-medium"
+          title={provider.name}
+          onClick={(event) => {
+            event.stopPropagation();
+            onSelect();
+          }}
+        >
+          {provider.name}
+        </button>
+        <Switch
+          checked={provider.enabled}
+          disabled={busy}
+          label={provider.enabled ? "停用供应商" : "启用供应商"}
+          onCheckedChange={onToggle}
+        />
+      </div>
+      <div className="flex min-w-0 items-center gap-1.5">
+        <span
+          className="min-w-0 flex-1 truncate text-[0.68rem] text-muted-foreground"
+          title={`${protocolLabel} · ${provider.enabled_model_count}/${provider.model_count} 已开放`}
+        >
+          {protocolLabel}
+          <span className="mx-1">·</span>
+          <span className="font-medium text-foreground tabular-nums">
+            {provider.enabled_model_count}/{provider.model_count}
+          </span>{" "}
+          已开放
+        </span>
+        {!provider.has_api_key && (
+          <span
+            className="inline-flex shrink-0 text-destructive"
+            role="img"
+            title="API Key 缺失"
+            aria-label="API Key 缺失"
+          >
+            <TriangleAlertIcon className="size-3" />
+          </span>
+        )}
+        <div className="flex shrink-0 items-center" onClick={(event) => event.stopPropagation()}>
+          <TestStatusButton testing={testing} result={result} onClick={onTest} title="测试供应商" />
+          <Button
+            size="icon-xs"
+            variant="ghost"
+            aria-label="编辑供应商"
+            title="编辑供应商"
+            onClick={onEdit}
+          >
+            <PencilIcon />
+          </Button>
+          <Button
+            size="icon-xs"
+            variant="ghost"
+            aria-label="删除供应商"
+            title="删除供应商"
+            disabled={busy}
+            onClick={onDelete}
+          >
+            <Trash2Icon />
+          </Button>
+        </div>
+      </div>
+    </Reorder.Item>
   );
 }
