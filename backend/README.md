@@ -109,6 +109,7 @@ curl -s http://127.0.0.1:8080/api/v1/auth/profile \
 | POST | `/api/v1/admin/users/:id/reset-password` | 管理员 | 重置密码并吊销该用户旧令牌 |
 | GET  | `/api/v1/admin/model-providers` | 管理员 | 模型供应商配置列表 |
 | POST | `/api/v1/admin/model-providers` | 管理员 | 新增供应商配置 |
+| PUT | `/api/v1/admin/model-providers/order` | 管理员 | 保存供应商展示顺序（必须覆盖现有全部配置） |
 | GET  | `/api/v1/admin/model-providers/:id` | 管理员 | 供应商详情与模型计数 |
 | PATCH | `/api/v1/admin/model-providers/:id` | 管理员 | 修改供应商配置 |
 | DELETE | `/api/v1/admin/model-providers/:id` | 管理员 | 删除供应商配置（级联删除模型） |
@@ -177,7 +178,8 @@ curl -s http://127.0.0.1:8080/api/v1/auth/profile \
 
 用户角色：`super_admin` / `admin` / `user`。**第一个注册的用户自动成为超级管理员**；
 管理员只能管理普通用户，超级管理员可管理所有用户，但系统始终保留至少一个正常状态的超级管理员。
-模型供应商的 API Key 用 `auth.secret` 派生出的 AES-256 密钥加密后落库，接口只返回 `has_api_key`。
+模型供应商的 API Key 用 `auth.secret` 派生出的 AES-256 密钥加密后落库，接口只返回 `has_api_key`
+与脱敏后的 `api_key_masked`（前 4 位 + `****` + 后 4 位，短于 16 个字符时整体打码），完整明文不出后端。
 
 ## 目录
 

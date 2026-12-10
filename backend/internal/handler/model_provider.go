@@ -62,6 +62,20 @@ func (h *ModelProviderHandler) Create(c *gin.Context) {
 	response.OK(c, item)
 }
 
+// Reorder 按请求顺序重排供应商配置。
+func (h *ModelProviderHandler) Reorder(c *gin.Context) {
+	var req model.ReorderModelProviderReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.Fail(c, errcode.ErrBadRequest.WithMsg("排序列表格式不正确"))
+		return
+	}
+	if err := h.svc.Reorder(c.Request.Context(), req.IDs); err != nil {
+		response.Fail(c, err)
+		return
+	}
+	response.OK(c, nil)
+}
+
 // Update 修改供应商配置。
 func (h *ModelProviderHandler) Update(c *gin.Context) {
 	id, err := parsePathID(c)

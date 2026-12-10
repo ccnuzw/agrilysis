@@ -139,7 +139,7 @@ func TestUserModelPreferenceUpsertAndDelete(t *testing.T) {
 	prefs := repository.NewUserModelPreferenceRepo(repository.NewDB(db))
 
 	user := &model.User{Username: "alice", PasswordHash: "hash", Status: model.UserStatusActive}
-	if err := users.Create(ctx, user); err != nil {
+	if err := users.Create(ctx, user, nil, false); err != nil {
 		t.Fatalf("创建用户失败: %v", err)
 	}
 	pref := &model.UserModelPreference{

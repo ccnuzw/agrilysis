@@ -4,8 +4,10 @@ package handler_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"sort"
 	"strconv"
 	"testing"
 	"time"
@@ -43,7 +45,34 @@ func (r *llmProviderRepo) List(context.Context) ([]model.Provider, error) {
 	for _, item := range r.items {
 		items = append(items, *item)
 	}
+	sort.Slice(items, func(i, j int) bool {
+		if items[i].SortOrder != items[j].SortOrder {
+			return items[i].SortOrder < items[j].SortOrder
+		}
+		return items[i].ID < items[j].ID
+	})
 	return items, nil
+}
+
+func (r *llmProviderRepo) NextSortOrder(context.Context) (int, error) {
+	maxOrder := 0
+	for _, item := range r.items {
+		if item.SortOrder > maxOrder {
+			maxOrder = item.SortOrder
+		}
+	}
+	return maxOrder + 1, nil
+}
+
+func (r *llmProviderRepo) Reorder(_ context.Context, ids []uint64) error {
+	for i, id := range ids {
+		item, ok := r.items[id]
+		if !ok {
+			return model.ErrNotFound
+		}
+		item.SortOrder = i + 1
+	}
+	return nil
 }
 
 func (r *llmProviderRepo) GetByID(_ context.Context, id uint64) (*model.Provider, error) {
@@ -290,6 +319,7 @@ func newModelProviderTestEngineWithRole(t *testing.T, role string) (*gin.Engine,
 		admin := authed.Group("/admin", middleware.RequireRole(model.RoleAdmin, model.RoleSuperAdmin))
 		admin.GET("/model-providers", h.List)
 		admin.POST("/model-providers", h.Create)
+		admin.PUT("/model-providers/order", h.Reorder)
 		admin.GET("/model-providers/:id", h.Get)
 		admin.PATCH("/model-providers/:id", h.Update)
 		admin.DELETE("/model-providers/:id", h.Delete)
@@ -403,6 +433,53 @@ func TestModelProviderUserAvailableModelsAndPreference(t *testing.T) {
 		t.Fatalf("无效模型应 409，实际 %d：%s", rec.Code, rec.Body.String())
 	}
 	wantBizCode(t, rec, errcode.ErrProviderModelUnavailable.Code)
+}
+
+func TestModelProviderAdminReorder(t *testing.T) {
+	engine, token, firstID := newModelProviderTestEngine(t)
+	headers := map[string]string{"Authorization": "Bearer " + token}
+
+	rec := doJSON(engine, http.MethodPost, "/api/v1/admin/model-providers",
+		`{"name":"second","protocol":"openai","base_url":"https://api.example.com/v1","api_key":"sk-test","enabled":true}`,
+		headers)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("新增供应商应 200，实际 %d：%s", rec.Code, rec.Body.String())
+	}
+	var created struct {
+		Data model.Provider `json:"data"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil {
+		t.Fatalf("响应不是合法 JSON：%v", err)
+	}
+	secondID := created.Data.ID
+
+	rec = doJSON(engine, http.MethodPut, "/api/v1/admin/model-providers/order",
+		fmt.Sprintf(`{"ids":[%d,%d]}`, secondID, firstID), headers)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("保存顺序应 200，实际 %d：%s", rec.Code, rec.Body.String())
+	}
+	rec = doJSON(engine, http.MethodGet, "/api/v1/admin/model-providers", "", headers)
+	var list struct {
+		Data []model.Provider `json:"data"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &list); err != nil {
+		t.Fatalf("响应不是合法 JSON：%v", err)
+	}
+	if len(list.Data) != 2 || list.Data[0].ID != secondID {
+		t.Fatalf("排序没有生效：%+v", list.Data)
+	}
+
+	rec = doJSON(engine, http.MethodPut, "/api/v1/admin/model-providers/order", `{"ids":"bad"}`, headers)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("格式错误应 400，实际 %d：%s", rec.Code, rec.Body.String())
+	}
+	wantBizCode(t, rec, errcode.ErrBadRequest.Code)
+
+	rec = doJSON(engine, http.MethodPut, "/api/v1/admin/model-providers/order", `{"ids":[99999]}`, headers)
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("过期列表应 409，实际 %d：%s", rec.Code, rec.Body.String())
+	}
+	wantBizCode(t, rec, errcode.ErrConflict.Code)
 }
 
 func TestModelProviderAdminRequiresRole(t *testing.T) {

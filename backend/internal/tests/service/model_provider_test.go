@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"sort"
 	"strconv"
 	"strings"
 	"testing"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/ccnuzw/agrilysis/internal/agent/llm"
 	"github.com/ccnuzw/agrilysis/internal/model"
+	"github.com/ccnuzw/agrilysis/internal/pkg/errcode"
 	"github.com/ccnuzw/agrilysis/internal/pkg/secret"
 	"github.com/ccnuzw/agrilysis/internal/service"
 )
@@ -44,7 +46,35 @@ func (f *fakeProviderRepo) List(context.Context) ([]model.Provider, error) {
 	for _, item := range f.items {
 		items = append(items, *item)
 	}
+	// 与仓储实现一致：先按展示顺序，再按主键兜底。
+	sort.Slice(items, func(i, j int) bool {
+		if items[i].SortOrder != items[j].SortOrder {
+			return items[i].SortOrder < items[j].SortOrder
+		}
+		return items[i].ID < items[j].ID
+	})
 	return items, nil
+}
+
+func (f *fakeProviderRepo) NextSortOrder(context.Context) (int, error) {
+	maxOrder := 0
+	for _, item := range f.items {
+		if item.SortOrder > maxOrder {
+			maxOrder = item.SortOrder
+		}
+	}
+	return maxOrder + 1, nil
+}
+
+func (f *fakeProviderRepo) Reorder(_ context.Context, ids []uint64) error {
+	for i, id := range ids {
+		item, ok := f.items[id]
+		if !ok {
+			return model.ErrNotFound
+		}
+		item.SortOrder = i + 1
+	}
+	return nil
 }
 
 func (f *fakeProviderRepo) GetByID(_ context.Context, id uint64) (*model.Provider, error) {
@@ -320,6 +350,138 @@ func TestModelProviderCreateEncryptsKey(t *testing.T) {
 	}
 	if !item.HasAPIKey {
 		t.Error("应标记密钥已配置")
+	}
+}
+
+// TestModelProviderExposesMaskedKey 校验新增、详情与列表都只回脱敏密钥，明文不出接口。
+func TestModelProviderExposesMaskedKey(t *testing.T) {
+	svc := newModelProviderService(newFakeProviderRepo(), newFakeModelRepo(), newFakePrefRepo())
+	const plain = "sk-ant-api03-abcdefghijklmnop"
+	created, err := svc.Create(context.Background(), model.CreateModelProviderReq{
+		Name: "masked", Protocol: "openai", BaseURL: "https://api.example.com/v1", APIKey: plain, Enabled: true,
+	})
+	if err != nil {
+		t.Fatalf("新增失败: %v", err)
+	}
+	const want = "sk-a****mnop"
+	if created.APIKeyMasked != want {
+		t.Fatalf("新增返回的脱敏密钥不对: %q", created.APIKeyMasked)
+	}
+	got, err := svc.Get(context.Background(), created.ID)
+	if err != nil {
+		t.Fatalf("详情失败: %v", err)
+	}
+	if got.APIKeyMasked != want {
+		t.Fatalf("详情返回的脱敏密钥不对: %q", got.APIKeyMasked)
+	}
+	items, err := svc.List(context.Background())
+	if err != nil {
+		t.Fatalf("列表失败: %v", err)
+	}
+	if len(items) != 1 || items[0].APIKeyMasked != want {
+		t.Fatalf("列表返回的脱敏密钥不对: %+v", items)
+	}
+	// 接口 JSON 里不能出现完整明文。
+	payload, err := json.Marshal(items)
+	if err != nil {
+		t.Fatalf("序列化失败: %v", err)
+	}
+	if strings.Contains(string(payload), plain) || strings.Contains(string(payload), "abcdefghijklmnop") {
+		t.Fatalf("接口 JSON 泄露了密钥: %s", payload)
+	}
+}
+
+// TestModelProviderMasksShortKeyFully 校验短密钥只回等长星号，不露头尾。
+func TestModelProviderMasksShortKeyFully(t *testing.T) {
+	svc := newModelProviderService(newFakeProviderRepo(), newFakeModelRepo(), newFakePrefRepo())
+	created, err := svc.Create(context.Background(), model.CreateModelProviderReq{
+		Name: "short", Protocol: "openai", BaseURL: "https://api.example.com/v1", APIKey: "sk-abcd", Enabled: true,
+	})
+	if err != nil {
+		t.Fatalf("新增失败: %v", err)
+	}
+	got, err := svc.Get(context.Background(), created.ID)
+	if err != nil {
+		t.Fatalf("详情失败: %v", err)
+	}
+	if got.APIKeyMasked != "********" {
+		t.Fatalf("短密钥应整体打码: %q", got.APIKeyMasked)
+	}
+}
+
+// createProviders 按给定名称依次创建供应商，返回创建结果。
+func createProviders(t *testing.T, svc *service.ModelProviderService, names ...string) []*model.Provider {
+	t.Helper()
+	created := make([]*model.Provider, 0, len(names))
+	for _, name := range names {
+		item, err := svc.Create(context.Background(), model.CreateModelProviderReq{
+			Name: name, Protocol: "openai", BaseURL: "https://api.example.com/v1", APIKey: "sk-test", Enabled: true,
+		})
+		if err != nil {
+			t.Fatalf("新增供应商 %s 失败: %v", name, err)
+		}
+		created = append(created, item)
+	}
+	return created
+}
+
+// TestModelProviderCreateAppendsSortOrder 校验新增配置排在列表末尾。
+func TestModelProviderCreateAppendsSortOrder(t *testing.T) {
+	svc := newModelProviderService(newFakeProviderRepo(), newFakeModelRepo(), newFakePrefRepo())
+	created := createProviders(t, svc, "a", "b", "c")
+	for i, item := range created {
+		if item.SortOrder != i+1 {
+			t.Fatalf("新增配置的排序应为 %d，实际 %d（%s）", i+1, item.SortOrder, item.Name)
+		}
+	}
+}
+
+// TestModelProviderReorder 校验按请求顺序写库，列表按新顺序返回。
+func TestModelProviderReorder(t *testing.T) {
+	svc := newModelProviderService(newFakeProviderRepo(), newFakeModelRepo(), newFakePrefRepo())
+	ctx := context.Background()
+	created := createProviders(t, svc, "a", "b", "c")
+
+	if err := svc.Reorder(ctx, []uint64{created[2].ID, created[0].ID, created[1].ID}); err != nil {
+		t.Fatalf("调整顺序失败: %v", err)
+	}
+	items, err := svc.List(ctx)
+	if err != nil {
+		t.Fatalf("列表失败: %v", err)
+	}
+	names := make([]string, 0, len(items))
+	for i, item := range items {
+		names = append(names, item.Name)
+		if item.SortOrder != i+1 {
+			t.Errorf("排序值应连续: 第 %d 条是 %d", i, item.SortOrder)
+		}
+	}
+	if strings.Join(names, ",") != "c,a,b" {
+		t.Fatalf("列表顺序不对: %v", names)
+	}
+}
+
+// TestModelProviderReorderRejectsBadInput 校验空列表、重复、缺失与未知 ID 都被拒。
+func TestModelProviderReorderRejectsBadInput(t *testing.T) {
+	svc := newModelProviderService(newFakeProviderRepo(), newFakeModelRepo(), newFakePrefRepo())
+	ctx := context.Background()
+	created := createProviders(t, svc, "a", "b")
+	a, b := created[0].ID, created[1].ID
+
+	cases := []struct {
+		name string
+		ids  []uint64
+		code int
+	}{
+		{name: "空列表", ids: nil, code: errcode.ErrBadRequest.Code},
+		{name: "重复 ID", ids: []uint64{a, b, b}, code: errcode.ErrBadRequest.Code},
+		{name: "缺一条", ids: []uint64{a}, code: errcode.ErrConflict.Code},
+		{name: "未知 ID", ids: []uint64{a, 999}, code: errcode.ErrConflict.Code},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			wantCode(t, svc.Reorder(ctx, tc.ids), tc.code)
+		})
 	}
 }
 

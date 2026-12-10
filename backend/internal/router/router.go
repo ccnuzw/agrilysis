@@ -127,6 +127,7 @@ func registerModelProviderRoutes(authed *gin.RouterGroup, d Deps) {
 	admin := authed.Group("/admin", middleware.RequireRole(model.RoleAdmin, model.RoleSuperAdmin))
 	admin.GET("/model-providers", providerHandler.List)
 	admin.POST("/model-providers", providerHandler.Create)
+	admin.PUT("/model-providers/order", providerHandler.Reorder)
 	admin.GET("/model-providers/:id", providerHandler.Get)
 	admin.PATCH("/model-providers/:id", providerHandler.Update)
 	admin.DELETE("/model-providers/:id", providerHandler.Delete)
