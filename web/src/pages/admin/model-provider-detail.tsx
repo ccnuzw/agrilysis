@@ -420,8 +420,8 @@ export function ModelProviderDetailPane({
               已开放
             </span>
             <span aria-hidden>·</span>
-            <span className={provider.has_api_key ? undefined : "text-destructive"}>
-              {provider.has_api_key ? "Key 已配置" : "Key 缺失"}
+            <span className={provider.has_api_key ? "font-mono" : "text-destructive"}>
+              {provider.has_api_key ? provider.api_key_masked || "Key 已配置" : "Key 缺失"}
             </span>
             <span aria-hidden>·</span>
             <span>最近同步 {lastSyncedAt}</span>
@@ -622,23 +622,12 @@ export function ModelProviderDetailPane({
                             ) : null}
                           </td>
                           <td className="px-2 py-1.5">
-                            <div className="flex items-center gap-2">
-                              <Switch
-                                checked={model.enabled}
-                                disabled={busyIDs.size > 0}
-                                label={model.enabled ? "停用模型" : "开放模型"}
-                                onCheckedChange={() => toggleModel(model)}
-                              />
-                              <span
-                                className={
-                                  model.enabled
-                                    ? "whitespace-nowrap text-[0.68rem] text-foreground"
-                                    : "whitespace-nowrap text-[0.68rem] text-muted-foreground"
-                                }
-                              >
-                                {model.enabled ? "已开放" : "已停用"}
-                              </span>
-                            </div>
+                            <Switch
+                              checked={model.enabled}
+                              disabled={busyIDs.size > 0}
+                              label={model.enabled ? "停用模型" : "开放模型"}
+                              onCheckedChange={() => toggleModel(model)}
+                            />
                           </td>
                           <td className="px-2 py-1.5">
                             <TestStatusButton

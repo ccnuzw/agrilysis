@@ -44,8 +44,12 @@ export interface ModelProvider {
   base_url: string;
   /** 是否启用。 */
   enabled: boolean;
+  /** 管理端展示顺序，越小越靠前。 */
+  sort_order: number;
   /** 是否已配置 API Key。 */
   has_api_key: boolean;
+  /** 脱敏后的 API Key（前 4 位 + **** + 后 4 位；短密钥整体打码）。 */
+  api_key_masked: string;
   /** 模型总数。 */
   model_count: number;
   /** 已开放模型数。 */
@@ -216,7 +220,9 @@ export function mapProvider(raw: unknown): ModelProvider {
     protocol: source?.protocol === "anthropic" ? "anthropic" : "openai",
     base_url: source?.base_url ?? "",
     enabled: source?.enabled ?? false,
+    sort_order: source?.sort_order ?? 0,
     has_api_key: source?.has_api_key ?? false,
+    api_key_masked: source?.api_key_masked ?? "",
     model_count: source?.model_count ?? 0,
     enabled_model_count: source?.enabled_model_count ?? 0,
     ...(source?.last_synced_at ? { last_synced_at: source.last_synced_at } : {}),
@@ -314,6 +320,15 @@ export function mapTestResult(raw: unknown): ModelTestResult {
 export async function listProviders(): Promise<ModelProvider[]> {
   const response = await http.get<Envelope<unknown[]>>("/admin/model-providers");
   return (response.data.data ?? []).map(mapProvider);
+}
+
+/**
+ * 保存供应商展示顺序。
+ *
+ * @param ids 按目标顺序排列的供应商 ID，必须覆盖现有全部配置
+ */
+export async function reorderModelProviders(ids: number[]): Promise<void> {
+  await http.put<Envelope<null>>("/admin/model-providers/order", { ids });
 }
 
 /**
