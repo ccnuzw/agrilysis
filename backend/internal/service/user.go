@@ -60,6 +60,10 @@ type Actor struct {
 	Role string
 	// IP 是请求来源。
 	IP string
+	// RequestID 是请求 ID，用于和应用日志对账。
+	RequestID string
+	// UserAgent 是请求来源 UA。
+	UserAgent string
 }
 
 // UserListResult 是管理端用户列表的返回值。

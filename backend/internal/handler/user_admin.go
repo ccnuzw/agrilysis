@@ -228,10 +228,12 @@ func (h *UserAdminHandler) UpdateRegistration(c *gin.Context) {
 // currentActor 从上下文取出当前操作者，交给 service。
 func currentActor(c *gin.Context) service.Actor {
 	return service.Actor{
-		ID:   c.GetUint64(reqctx.UserID),
-		Name: c.GetString(reqctx.Username),
-		Role: c.GetString(reqctx.Role),
-		IP:   c.ClientIP(),
+		ID:        c.GetUint64(reqctx.UserID),
+		Name:      c.GetString(reqctx.Username),
+		Role:      c.GetString(reqctx.Role),
+		IP:        c.ClientIP(),
+		RequestID: c.GetString(reqctx.RequestID),
+		UserAgent: c.GetHeader("User-Agent"),
 	}
 }
 

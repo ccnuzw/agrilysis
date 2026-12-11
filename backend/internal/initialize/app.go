@@ -72,7 +72,13 @@ func New(cfg *config.Config) (*App, error) {
 	}
 
 	authLimiter := newAuthLimiter(cfg.Auth.RateLimit, rdb)
-	authSvc, accountSvc, userAdminSvc := newUserServices(repoDB, cfg.Auth, authLimiter)
+	var auditRepo *repository.AuditRepo
+	var auditSvc *service.AuditService
+	if repoDB != nil {
+		auditRepo = repository.NewAuditRepo(repoDB)
+		auditSvc = service.NewAuditService(auditRepo)
+	}
+	authSvc, accountSvc, userAdminSvc := newUserServices(repoDB, cfg.Auth, authLimiter, auditRepo)
 	providerSvc, err := newModelProviderService(repoDB, cfg.Auth.Secret)
 	if err != nil {
 		closeDB(db)
@@ -87,6 +93,7 @@ func New(cfg *config.Config) (*App, error) {
 		Account:        accountSvc,
 		UserAdmin:      userAdminSvc,
 		ModelProviders: providerSvc,
+		Audit:          auditSvc,
 		AuthStore:      newAuthStore(repoDB),
 		AuthLimiter:    authLimiter,
 	})
@@ -121,7 +128,7 @@ func newReadiness(repoDB *repository.DB, rdb *redis.Client) *service.ReadinessSe
 }
 
 // newUserServices 组装认证、账号自助与用户管理服务；没有数据库时全部返回 nil，相关路由不注册。
-func newUserServices(repoDB *repository.DB, cfg config.Auth, limiter service.Limiter) (*service.AuthService, *service.AccountService, *service.UserService) {
+func newUserServices(repoDB *repository.DB, cfg config.Auth, limiter service.Limiter, auditRepo *repository.AuditRepo) (*service.AuthService, *service.AccountService, *service.UserService) {
 	if repoDB == nil {
 		return nil, nil, nil
 	}
@@ -132,7 +139,6 @@ func newUserServices(repoDB *repository.DB, cfg config.Auth, limiter service.Lim
 		Issuer:  cfg.Issuer,
 		Limiter: limiter,
 	}
-	auditRepo := repository.NewAuditRepo(repoDB)
 	settingRepo := repository.NewSystemSettingRepo(repoDB)
 	return service.NewAuthService(repo, settingRepo, opts),
 		service.NewAccountService(repo, opts),

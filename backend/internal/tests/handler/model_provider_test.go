@@ -328,7 +328,7 @@ func newModelProviderTestEngineWithRole(t *testing.T, role string) (*gin.Engine,
 		admin.PATCH("/model-providers/:id/models/:modelID", h.UpdateModel)
 		admin.POST("/model-providers/:id/test", h.Test)
 	})
-	return engine, signAs(t, 1, role, 1), created.ID
+	return engine, signAs(t, 1, role), created.ID
 }
 
 func TestModelProviderAdminProviderAndModels(t *testing.T) {

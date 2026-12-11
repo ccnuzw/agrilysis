@@ -95,23 +95,23 @@ const (
 // AuditModule 是模块的展示信息。
 type AuditModule struct {
 	// Key 是模块值。
-	Key string
+	Key string `json:"key"`
 	// Label 是中文名。
-	Label string
+	Label string `json:"label"`
 }
 
 // AuditActionSpec 是一个动作的元数据。
 type AuditActionSpec struct {
 	// Action 是动作值，如 user.role_change。
-	Action string
+	Action string `json:"action"`
 	// Module 是所属模块。
-	Module string
+	Module string `json:"module"`
 	// Label 是中文名。
-	Label string
+	Label string `json:"label"`
 	// Severity 是严重级。
-	Severity string
+	Severity string `json:"severity"`
 	// TargetType 是目标类型。
-	TargetType string
+	TargetType string `json:"target_type"`
 }
 
 // AuditLog 是操作审计事件。
@@ -290,4 +290,61 @@ func AuditActionForRoute(method, fullPath string) (string, bool) {
 	default:
 		return "", false
 	}
+}
+
+// AuditView 是审计列表项；列表不返回 before/after/detail。
+type AuditView struct {
+	// ID 是记录 ID。
+	ID uint64 `json:"id"`
+	// CreatedAt 是发生时间。
+	CreatedAt time.Time `json:"created_at"`
+	// ActorID 是操作者 ID。
+	ActorID uint64 `json:"actor_id"`
+	// ActorName 是操作者名称。
+	ActorName string `json:"actor_name"`
+	// ActorRole 是操作者角色。
+	ActorRole string `json:"actor_role"`
+	// Module 是模块。
+	Module string `json:"module"`
+	// Action 是动作。
+	Action string `json:"action"`
+	// Severity 是严重级。
+	Severity string `json:"severity"`
+	// TargetType 是目标类型。
+	TargetType string `json:"target_type"`
+	// TargetID 是目标 ID。
+	TargetID uint64 `json:"target_id"`
+	// TargetName 是目标名称。
+	TargetName string `json:"target_name"`
+	// Result 是 success / failure。
+	Result string `json:"result"`
+	// ErrorCode 是失败业务码。
+	ErrorCode int `json:"error_code"`
+	// IP 是来源 IP。
+	IP string `json:"ip"`
+	// RequestID 是请求 ID。
+	RequestID string `json:"request_id"`
+}
+
+// AuditDetailView 是审计详情；包含来源 UA、错误文案与变更 JSON。
+type AuditDetailView struct {
+	AuditView
+	// UserAgent 是来源 UA。
+	UserAgent string `json:"user_agent"`
+	// ErrorMsg 是失败提示。
+	ErrorMsg string `json:"error_msg"`
+	// Detail 是额外信息。
+	Detail map[string]any `json:"detail"`
+	// Before 是变更前字段。
+	Before map[string]any `json:"before"`
+	// After 是变更后字段。
+	After map[string]any `json:"after"`
+}
+
+// AuditMeta 是模块与动作目录。
+type AuditMeta struct {
+	// Modules 是模块目录。
+	Modules []AuditModule `json:"modules"`
+	// Actions 是动作目录。
+	Actions []AuditActionSpec `json:"actions"`
 }
