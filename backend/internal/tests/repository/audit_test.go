@@ -3,6 +3,7 @@ package repository_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -31,6 +32,9 @@ func TestAuditCreateAndGet(t *testing.T) {
 	}
 	if got.Before != `{"role": "user"}` && got.Before != `{"role":"user"}` {
 		t.Errorf("before 未落库: %s", got.Before)
+	}
+	if len([]rune(got.UserAgent)) != 512 {
+		t.Errorf("UA 应截断到 512 字符，实际 %d", len([]rune(got.UserAgent)))
 	}
 }
 
@@ -131,7 +135,7 @@ func sampleAudit(now time.Time) *model.AuditLog {
 		TargetName: "lisi",
 		Result:     model.AuditResultSuccess,
 		IP:         "10.0.0.8",
-		UserAgent:  "test-agent",
+		UserAgent:  strings.Repeat("a", 600),
 		RequestID:  "req-1",
 		Detail:     `{"reason":"promotion"}`,
 		Before:     `{"role":"user"}`,

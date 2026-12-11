@@ -66,6 +66,32 @@ type Actor struct {
 	UserAgent string
 }
 
+// RequestMeta 是登录/注册等没有鉴权身份时的请求元数据。
+type RequestMeta struct {
+	// IP 是请求来源。
+	IP string
+	// UserAgent 是请求来源 UA。
+	UserAgent string
+	// RequestID 是请求 ID。
+	RequestID string
+}
+
+// firstActor 取可选参数里的第一个 Actor；没有时返回零值。
+func firstActor(actors []Actor) Actor {
+	if len(actors) > 0 {
+		return actors[0]
+	}
+	return Actor{}
+}
+
+// firstRequestMeta 取可选参数里的第一个 RequestMeta；没有时返回零值。
+func firstRequestMeta(metas []RequestMeta) RequestMeta {
+	if len(metas) > 0 {
+		return metas[0]
+	}
+	return RequestMeta{}
+}
+
 // UserListResult 是管理端用户列表的返回值。
 type UserListResult struct {
 	// Items 是当前页用户。
@@ -448,6 +474,8 @@ func (s *UserService) auditFor(actor Actor, target *model.User, action string, d
 		Result:     model.AuditResultSuccess,
 		Detail:     auditDetail(detail),
 		IP:         actor.IP,
+		UserAgent:  actor.UserAgent,
+		RequestID:  actor.RequestID,
 	}
 	if target != nil {
 		entry.TargetID = target.ID

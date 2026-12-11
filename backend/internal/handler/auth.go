@@ -29,7 +29,7 @@ func (h *AuthHandler) Register(c *gin.Context) {
 		response.Fail(c, errcode.ErrBadRequest.WithMsg("请填写用户名和密码"))
 		return
 	}
-	result, err := h.svc.Register(c.Request.Context(), req.Username, req.Email, req.Password, req.Nickname)
+	result, err := h.svc.Register(c.Request.Context(), req.Username, req.Email, req.Password, req.Nickname, currentRequestMeta(c))
 	if err != nil {
 		response.Fail(c, err)
 		return
@@ -44,7 +44,7 @@ func (h *AuthHandler) Login(c *gin.Context) {
 		response.Fail(c, errcode.ErrBadRequest.WithMsg("请填写用户名和密码"))
 		return
 	}
-	result, err := h.svc.Login(c.Request.Context(), req.Username, req.Password)
+	result, err := h.svc.Login(c.Request.Context(), req.Username, req.Password, currentRequestMeta(c))
 	if err != nil {
 		response.Fail(c, err)
 		return

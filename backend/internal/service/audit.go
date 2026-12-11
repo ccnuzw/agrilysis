@@ -20,6 +20,8 @@ const (
 	auditMaxWindow = 90 * 24 * time.Hour
 	// auditExportLimit 是单次导出的最大条数。
 	auditExportLimit = 5000
+	// auditWriteTimeout 是失败/登录等非事务审计写入的上限。
+	auditWriteTimeout = 3 * time.Second
 )
 
 // AuditRepository 是审计查询与写入的数据能力。
@@ -164,6 +166,9 @@ func normalizeAuditFilter(filter model.AuditFilter, now time.Time) (model.AuditF
 	}
 	if filter.Page < 1 {
 		filter.Page = 1
+	}
+	if filter.Page > model.MaxAuditPage {
+		filter.Page = model.MaxAuditPage
 	}
 	if filter.Size <= 0 {
 		filter.Size = 20

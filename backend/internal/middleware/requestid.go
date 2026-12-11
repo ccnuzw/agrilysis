@@ -21,15 +21,13 @@ const CtxUserIDKey = reqctx.UserID
 // HeaderRequestID 是透传请求 ID 的响应头。
 const HeaderRequestID = "X-Request-ID"
 
-// RequestID 为每个请求生成或透传 X-Request-ID。
+// RequestID 为每个请求生成服务端唯一的 X-Request-ID。
 //
-// 前端带上已有的 ID 时沿用，便于把前端日志与后端日志串起来；没有则新生成一个。
+// 不接受客户端透传的 ID：request_id 同时是审计去重键，信任客户端头会让调用方
+// 用重复 ID 抑制后续审计事件；日志关联也应以服务端 ID 为准。
 func RequestID() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		id := c.GetHeader(HeaderRequestID)
-		if id == "" {
-			id = newRequestID()
-		}
+		id := newRequestID()
 		c.Set(reqctx.RequestID, id)
 		c.Header(HeaderRequestID, id)
 		c.Next()

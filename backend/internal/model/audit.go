@@ -26,6 +26,9 @@ const (
 	AuditSeverityCritical = "critical"
 )
 
+// MaxAuditPage 是审计分页允许的最大页码，避免 offset 乘法溢出。
+const MaxAuditPage = 1 << 20
+
 // 审计结果。
 const (
 	// AuditResultSuccess 表示动作已生效。

@@ -4,6 +4,7 @@ package service_test
 import (
 	"context"
 	"errors"
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -72,6 +73,14 @@ func TestAuditListDefaultsAndClamps(t *testing.T) {
 	window := repo.lastFilter.To.Sub(repo.lastFilter.From)
 	if window < 6*24*time.Hour || window > 8*24*time.Hour {
 		t.Fatalf("默认窗口应接近 7 天，实际 %s", window)
+	}
+
+	huge, err := service.NewAuditService(repo).List(context.Background(), model.AuditFilter{Page: math.MaxInt, Size: 100})
+	if err != nil {
+		t.Fatalf("超大页码不该报错: %v", err)
+	}
+	if huge.Page != model.MaxAuditPage {
+		t.Fatalf("页码应夹紧到 %d，实际 %d", model.MaxAuditPage, huge.Page)
 	}
 }
 

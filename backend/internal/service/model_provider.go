@@ -119,7 +119,8 @@ func (s *ModelProviderService) Get(ctx context.Context, id uint64) (*model.Provi
 }
 
 // Create 新增供应商配置。
-func (s *ModelProviderService) Create(ctx context.Context, req model.CreateModelProviderReq) (*model.Provider, error) {
+func (s *ModelProviderService) Create(ctx context.Context, req model.CreateModelProviderReq, actors ...Actor) (*model.Provider, error) {
+	actor := firstActor(actors)
 	p := &model.Provider{
 		Name:     strings.TrimSpace(req.Name),
 		Protocol: strings.TrimSpace(req.Protocol),
@@ -140,7 +141,11 @@ func (s *ModelProviderService) Create(ctx context.Context, req model.CreateModel
 		return nil, errcode.ErrInternal.WithCause(err)
 	}
 	p.APIKeyEncrypted = encrypted
-	if err := s.providers.Create(ctx, p, nil); err != nil {
+	entry := newAudit(actor, model.AuditProviderCreate).
+		Target(model.AuditTargetProvider, 0, p.Name).
+		WithAfter(map[string]any{"name": p.Name, "protocol": p.Protocol, "base_url": p.BaseURL, "enabled": p.Enabled}).
+		Build()
+	if err := s.providers.Create(ctx, p, entry); err != nil {
 		if errors.Is(err, model.ErrConflict) {
 			return nil, errcode.ErrConflict.WithMsg("供应商名称已存在")
 		}
@@ -152,8 +157,10 @@ func (s *ModelProviderService) Create(ctx context.Context, req model.CreateModel
 }
 
 // Update 修改供应商配置；APIKey 为空表示保留原密钥。
-func (s *ModelProviderService) Update(ctx context.Context, id uint64, req model.UpdateModelProviderReq) (*model.Provider, error) {
-	if _, err := s.providers.GetByID(ctx, id); err != nil {
+func (s *ModelProviderService) Update(ctx context.Context, id uint64, req model.UpdateModelProviderReq, actors ...Actor) (*model.Provider, error) {
+	actor := firstActor(actors)
+	before, err := s.providers.GetByID(ctx, id)
+	if err != nil {
 		return nil, providerErr(err)
 	}
 	fields, err := buildProviderFields(req)
@@ -168,7 +175,12 @@ func (s *ModelProviderService) Update(ctx context.Context, id uint64, req model.
 		fields["api_key_encrypted"] = encrypted
 	}
 	if len(fields) > 0 {
-		if err := s.providers.Update(ctx, id, fields, nil); err != nil {
+		entry := newAudit(actor, model.AuditProviderUpdate).
+			Target(model.AuditTargetProvider, id, before.Name).
+			WithBefore(providerBeforeFields(before, fields)).
+			WithAfter(providerAfterFields(fields)).
+			Build()
+		if err := s.providers.Update(ctx, id, fields, entry); err != nil {
 			if errors.Is(err, model.ErrConflict) {
 				return nil, errcode.ErrConflict.WithMsg("供应商名称已存在")
 			}
@@ -208,15 +220,26 @@ func buildProviderFields(req model.UpdateModelProviderReq) (map[string]any, erro
 }
 
 // Delete 删除供应商配置；模型会由外键级联删除。
-func (s *ModelProviderService) Delete(ctx context.Context, id uint64) error {
-	if _, err := s.providers.GetByID(ctx, id); err != nil {
+func (s *ModelProviderService) Delete(ctx context.Context, id uint64, actors ...Actor) error {
+	actor := firstActor(actors)
+	p, err := s.providers.GetByID(ctx, id)
+	if err != nil {
 		return providerErr(err)
 	}
-	return s.providers.Delete(ctx, id, nil)
+	before := map[string]any{"name": p.Name, "protocol": p.Protocol, "base_url": p.BaseURL}
+	if total, _, err := s.models.CountByProvider(ctx, id); err == nil {
+		before["models"] = total
+	}
+	entry := newAudit(actor, model.AuditProviderDelete).
+		Target(model.AuditTargetProvider, id, p.Name).
+		WithBefore(before).
+		Build()
+	return s.providers.Delete(ctx, id, entry)
 }
 
 // Reorder 按给定顺序重排供应商展示顺序。
-func (s *ModelProviderService) Reorder(ctx context.Context, ids []uint64) error {
+func (s *ModelProviderService) Reorder(ctx context.Context, ids []uint64, actors ...Actor) error {
+	actor := firstActor(actors)
 	// 1. 校验参数：空列表、零值与重复 ID 都是客户端错误。
 	if len(ids) == 0 {
 		return errcode.ErrBadRequest.WithMsg("排序列表不能为空")
@@ -246,15 +269,24 @@ func (s *ModelProviderService) Reorder(ctx context.Context, ids []uint64) error 
 		}
 	}
 	// 3. 落库：按请求顺序写 1..n。
-	return s.providers.Reorder(ctx, ids, nil)
+	entry := newAudit(actor, model.AuditProviderReorder).
+		Target(model.AuditTargetProvider, 0, "供应商排序").
+		WithDetail(map[string]any{"ids": ids}).
+		Build()
+	return s.providers.Reorder(ctx, ids, entry)
 }
 
 // SyncModels 拉取供应商模型并严格对齐本地目录。
-func (s *ModelProviderService) SyncModels(ctx context.Context, id uint64) (*model.SyncModelsResult, error) {
+func (s *ModelProviderService) SyncModels(ctx context.Context, id uint64, actors ...Actor) (*model.SyncModelsResult, error) {
+	actor := firstActor(actors)
 	started := time.Now()
 	provider, err := s.providerFor(ctx, id, true)
 	if err != nil {
 		return nil, err
+	}
+	record, err := s.providers.GetByID(ctx, id)
+	if err != nil {
+		return nil, providerErr(err)
 	}
 	infos, err := provider.ListModels(ctx)
 	if err != nil {
@@ -277,7 +309,10 @@ func (s *ModelProviderService) SyncModels(ctx context.Context, id uint64) (*mode
 		}
 		remote = append(remote, item)
 	}
-	result, err := s.models.Sync(ctx, id, remote, time.Now(), nil)
+	entry := newAudit(actor, model.AuditProviderSync).
+		Target(model.AuditTargetProvider, id, record.Name).
+		Build()
+	result, err := s.models.Sync(ctx, id, remote, time.Now(), entry)
 	if err != nil {
 		return nil, err
 	}
@@ -306,17 +341,24 @@ func (s *ModelProviderService) ListModels(ctx context.Context, providerID uint64
 }
 
 // SetModelEnabled 修改单个模型的开放状态。
-func (s *ModelProviderService) SetModelEnabled(ctx context.Context, providerID, modelRowID uint64, enabled bool) (*model.ProviderModel, error) {
+func (s *ModelProviderService) SetModelEnabled(ctx context.Context, providerID, modelRowID uint64, enabled bool, actors ...Actor) (*model.ProviderModel, error) {
+	actor := firstActor(actors)
 	if _, err := s.providers.GetByID(ctx, providerID); err != nil {
 		return nil, providerErr(err)
 	}
-	if _, err := s.models.GetByID(ctx, providerID, modelRowID); err != nil {
+	before, err := s.models.GetByID(ctx, providerID, modelRowID)
+	if err != nil {
 		if errors.Is(err, model.ErrNotFound) {
 			return nil, errcode.ErrProviderModelUnavailable
 		}
 		return nil, err
 	}
-	if err := s.models.SetEnabled(ctx, providerID, modelRowID, enabled, nil); err != nil {
+	entry := newAudit(actor, model.AuditProviderModelToggle).
+		Target(model.AuditTargetModel, modelRowID, before.ModelID).
+		WithBefore(map[string]any{"enabled": before.Enabled}).
+		WithAfter(map[string]any{"enabled": enabled}).
+		Build()
+	if err := s.models.SetEnabled(ctx, providerID, modelRowID, enabled, entry); err != nil {
 		if errors.Is(err, model.ErrNotFound) {
 			return nil, errcode.ErrProviderModelUnavailable
 		}
@@ -328,6 +370,39 @@ func (s *ModelProviderService) SetModelEnabled(ctx context.Context, providerID, 
 	}
 	s.recognizer.Decorate(item)
 	return item, nil
+}
+
+// providerBeforeFields 收集更新字段的变更前值。
+func providerBeforeFields(p *model.Provider, fields map[string]any) map[string]any {
+	out := map[string]any{}
+	for key := range fields {
+		switch key {
+		case "name":
+			out[key] = p.Name
+		case "protocol":
+			out[key] = p.Protocol
+		case "base_url":
+			out[key] = p.BaseURL
+		case "enabled":
+			out[key] = p.Enabled
+		case "api_key_encrypted":
+			out["api_key"] = "changed"
+		}
+	}
+	return out
+}
+
+// providerAfterFields 收集更新字段的变更后值；API Key 只记「已更新」。
+func providerAfterFields(fields map[string]any) map[string]any {
+	out := map[string]any{}
+	for key, value := range fields {
+		if key == "api_key_encrypted" {
+			out["api_key"] = "changed"
+			continue
+		}
+		out[key] = value
+	}
+	return out
 }
 
 // Test 依次测试模型列表、基础对话与工具调用；modelID 为空时取第一个已开放对话模型。

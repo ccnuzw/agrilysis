@@ -21,13 +21,14 @@ type fakeUserRepo struct {
 	nextID    uint64
 	createErr error
 	touchedID uint64
+	audits    []*model.UserAuditLog
 }
 
 func newFakeRepo() *fakeUserRepo {
 	return &fakeUserRepo{users: map[string]*model.User{}}
 }
 
-func (f *fakeUserRepo) Create(_ context.Context, u *model.User, _ *model.UserAuditLog, allowBootstrap bool) error {
+func (f *fakeUserRepo) Create(_ context.Context, u *model.User, audit *model.UserAuditLog, allowBootstrap bool) error {
 	if f.createErr != nil {
 		return f.createErr
 	}
@@ -45,6 +46,9 @@ func (f *fakeUserRepo) Create(_ context.Context, u *model.User, _ *model.UserAud
 		u.Role = model.RoleSuperAdmin
 	}
 	f.users[u.Username] = u
+	if audit != nil {
+		f.audits = append(f.audits, audit)
+	}
 	return nil
 }
 
@@ -92,6 +96,25 @@ func newAuthSvc(repo *fakeUserRepo) *service.AuthService {
 		TTL:    time.Hour,
 		Issuer: "agrilysis",
 	})
+}
+
+// fakeAuthAuditWriter 捕获登录审计。
+type fakeAuthAuditWriter struct {
+	entries []*model.AuditLog
+}
+
+func (f *fakeAuthAuditWriter) Write(_ context.Context, entry *model.AuditLog) error {
+	copied := *entry
+	f.entries = append(f.entries, &copied)
+	return nil
+}
+
+func newAuthSvcWithAudit(repo *fakeUserRepo, writer service.AuditWriter) *service.AuthService {
+	return service.NewAuthService(repo, &fakeRegistrationSettings{mode: model.RegistrationOpen}, service.AuthOptions{
+		Secret: testSecret,
+		TTL:    time.Hour,
+		Issuer: "agrilysis",
+	}, writer)
 }
 
 // wantCode 断言业务错误码：只比 Code，不比指针（WithMsg 会返回副本）。
@@ -306,4 +329,57 @@ func TestRegisterBootstrapIgnoresClosedPolicy(t *testing.T) {
 	}
 	_, err = svc.Register(context.Background(), "second", "second@example.com", "secret123", "")
 	wantCode(t, err, errcode.ErrRegistrationClosed.Code)
+}
+
+func TestRegisterAuditMetadata(t *testing.T) {
+	repo := newFakeRepo()
+	svc := newAuthSvc(repo)
+	meta := service.RequestMeta{IP: "10.0.0.1", UserAgent: "ua-1", RequestID: "reg-1"}
+	if _, err := svc.Register(context.Background(), "zoe", "zoe@example.com", "secret123", "", meta); err != nil {
+		t.Fatalf("注册失败: %v", err)
+	}
+	if len(repo.audits) != 1 {
+		t.Fatalf("应写 1 条注册审计，实际 %d", len(repo.audits))
+	}
+	got := repo.audits[0]
+	if got.Action != model.AuditUserRegister || got.Result != model.AuditResultSuccess {
+		t.Fatalf("注册审计动作/结果不对: %+v", got)
+	}
+	if got.IP != meta.IP || got.UserAgent != meta.UserAgent || got.RequestID != meta.RequestID {
+		t.Fatalf("注册审计请求元数据不对: %+v", got)
+	}
+}
+
+func TestLoginWritesAuditEvents(t *testing.T) {
+	repo := newFakeRepo()
+	writer := &fakeAuthAuditWriter{}
+	svc := newAuthSvcWithAudit(repo, writer)
+	if _, err := svc.Register(context.Background(), "carol", "carol@example.com", "secret123", ""); err != nil {
+		t.Fatalf("准备数据失败: %v", err)
+	}
+	meta := service.RequestMeta{IP: "10.0.0.2", UserAgent: "ua-2", RequestID: "login-1"}
+
+	_, err := svc.Login(context.Background(), "carol", "wrong", meta)
+	wantCode(t, err, errcode.ErrInvalidCredentials.Code)
+	if _, err := svc.Login(context.Background(), "carol", "secret123", meta); err != nil {
+		t.Fatalf("登录失败: %v", err)
+	}
+
+	if len(writer.entries) != 2 {
+		t.Fatalf("应写 2 条登录审计，实际 %d", len(writer.entries))
+	}
+	failed := writer.entries[0]
+	if failed.Action != model.AuditAuthLoginFailed || failed.Result != model.AuditResultFailure {
+		t.Errorf("失败事件不对: %+v", failed)
+	}
+	if failed.ErrorCode != errcode.ErrInvalidCredentials.Code || failed.ActorName != "carol" {
+		t.Errorf("失败事件错误码/操作者不对: %+v", failed)
+	}
+	success := writer.entries[1]
+	if success.Action != model.AuditAuthLogin || success.Result != model.AuditResultSuccess {
+		t.Errorf("成功事件不对: %+v", success)
+	}
+	if failed.RequestID != "login-1" || success.UserAgent != "ua-2" {
+		t.Errorf("登录审计请求元数据不对: failed=%+v success=%+v", failed, success)
+	}
 }

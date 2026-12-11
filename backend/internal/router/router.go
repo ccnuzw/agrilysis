@@ -95,7 +95,11 @@ func registerAuthRoutes(v1 *gin.RouterGroup, d Deps) {
 	v1.POST("/auth/login", rateLimited, authHandler.Login)
 	v1.GET("/auth/registration-policy", authHandler.RegistrationPolicy)
 
-	authed := v1.Group("", middleware.Auth(d.Config.Auth.Secret, d.Config.Auth.Issuer, d.AuthStore))
+	var auditRecorder middleware.AuditRecorder
+	if d.Audit != nil {
+		auditRecorder = d.Audit
+	}
+	authed := v1.Group("", middleware.Auth(d.Config.Auth.Secret, d.Config.Auth.Issuer, d.AuthStore), middleware.AuditFailure(auditRecorder))
 	authed.GET("/auth/profile", authHandler.Profile)
 	registerAccountRoutes(authed, d)
 	registerModelProviderRoutes(authed, d)

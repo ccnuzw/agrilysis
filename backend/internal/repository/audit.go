@@ -136,6 +136,9 @@ func normalizeAuditPage(page, size int) (int, int) {
 	if page < 1 {
 		page = 1
 	}
+	if page > model.MaxAuditPage {
+		page = model.MaxAuditPage
+	}
 	if size <= 0 {
 		size = 20
 	}
@@ -172,6 +175,9 @@ func normalizeAuditEntry(entry *model.AuditLog) {
 	}
 	if entry.Result == "" {
 		entry.Result = model.AuditResultSuccess
+	}
+	if len([]rune(entry.UserAgent)) > 512 {
+		entry.UserAgent = string([]rune(entry.UserAgent)[:512])
 	}
 	if entry.Detail == "" {
 		entry.Detail = "{}"

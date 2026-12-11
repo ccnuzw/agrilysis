@@ -42,7 +42,7 @@ func (h *AccountHandler) ChangePassword(c *gin.Context) {
 		response.Fail(c, errcode.ErrBadRequest.WithMsg("请填写原密码和新密码"))
 		return
 	}
-	result, err := h.svc.ChangePassword(c.Request.Context(), c.GetUint64(reqctx.UserID), req.OldPassword, req.NewPassword)
+	result, err := h.svc.ChangePassword(c.Request.Context(), c.GetUint64(reqctx.UserID), req.OldPassword, req.NewPassword, currentActor(c))
 	if err != nil {
 		response.Fail(c, err)
 		return
@@ -52,7 +52,7 @@ func (h *AccountHandler) ChangePassword(c *gin.Context) {
 
 // LogoutAll 吊销当前用户的全部令牌。
 func (h *AccountHandler) LogoutAll(c *gin.Context) {
-	if err := h.svc.LogoutAll(c.Request.Context(), c.GetUint64(reqctx.UserID)); err != nil {
+	if err := h.svc.LogoutAll(c.Request.Context(), c.GetUint64(reqctx.UserID), currentActor(c)); err != nil {
 		response.Fail(c, err)
 		return
 	}

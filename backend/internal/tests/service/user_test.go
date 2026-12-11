@@ -414,7 +414,10 @@ func TestRegistrationSettingRequiresSuperAdmin(t *testing.T) {
 func TestUserAuditFillsRegistryFields(t *testing.T) {
 	repo := newFakeAdminRepo()
 	_, svc := newUserSvc(repo)
-	if _, err := svc.SetRole(context.Background(), superActor(), 3, model.RoleAdmin); err != nil {
+	actor := superActor()
+	actor.RequestID = "role-1"
+	actor.UserAgent = "ua-role"
+	if _, err := svc.SetRole(context.Background(), actor, 3, model.RoleAdmin); err != nil {
 		t.Fatalf("改角色失败: %v", err)
 	}
 	if len(repo.audits) != 1 {
@@ -429,5 +432,8 @@ func TestUserAuditFillsRegistryFields(t *testing.T) {
 	}
 	if got.Result != model.AuditResultSuccess {
 		t.Errorf("结果应为 success，实际 %q", got.Result)
+	}
+	if got.RequestID != "role-1" || got.UserAgent != "ua-role" {
+		t.Errorf("请求元数据不对: %+v", got)
 	}
 }
