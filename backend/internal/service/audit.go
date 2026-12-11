@@ -333,13 +333,13 @@ func renderAuditCSV(rows []model.AuditLog) (string, error) {
 	return buf.String(), nil
 }
 
-// csvSafe 防止 CSV 公式注入；以 = + - @ 开头的值加前导单引号。
+// csvSafe 防止 CSV 公式注入；以 = + - @ 开头，或前置 TAB/CR 可能被表格软件当作公式触发的值，加前导单引号。
 func csvSafe(value string) string {
 	if value == "" {
 		return value
 	}
 	switch value[0] {
-	case '=', '+', '-', '@':
+	case '=', '+', '-', '@', '\t', '\r':
 		return "'" + value
 	default:
 		return value

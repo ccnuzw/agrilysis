@@ -350,8 +350,8 @@ export function AdminUserDetailPage() {
             <Button
               size="sm"
               variant="outline"
-              disabled={busy || self}
-              title={self ? "不能对自己执行，请到账号设置操作" : undefined}
+              disabled={busy || disableReason !== ""}
+              title={disableReason || undefined}
               onClick={() => setForceOpen(true)}
             >
               <LogOutIcon />

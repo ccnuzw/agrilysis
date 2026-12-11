@@ -1,11 +1,13 @@
 import { describe, expect, it } from "bun:test";
 
 import {
+  auditRangeBounds,
   buildAuditQuery,
   downloadAuditCsv,
   mapAuditLogDetail,
   mapAuditLogItem,
   mapAuditMeta,
+  withFreshWindow,
   type AuditQuery,
 } from "@/api/audit";
 import { mapAuditEntry } from "@/api/admin-users";
@@ -156,8 +158,29 @@ describe("mapAuditEntry", () => {
   });
 });
 
+describe("auditRangeBounds / withFreshWindow", () => {
+  const now = Date.parse("2026-12-11T00:00:00Z");
+
+  it("按当前时间计算预设起止", () => {
+    expect(auditRangeBounds("7d", now)).toEqual({
+      from: "2026-12-04T00:00:00.000Z",
+      to: "2026-12-11T00:00:00.000Z",
+    });
+    expect(auditRangeBounds("90d", now).from).toBe("2026-09-12T00:00:00.000Z");
+  });
+
+  it("刷新时只重算时间窗，保留其它筛选与分页", () => {
+    const refreshed = withFreshWindow(query, "24h", now);
+    expect(refreshed.from).toBe("2026-12-10T00:00:00.000Z");
+    expect(refreshed.to).toBe("2026-12-11T00:00:00.000Z");
+    expect(refreshed.actor).toBe("zhang");
+    expect(refreshed.module).toBe("user");
+    expect(refreshed.page).toBe(2);
+  });
+});
+
 describe("downloadAuditCsv", () => {
-  it("用 CSV MIME 构造 Blob 并触发下载", () => {
+  it("用 CSV MIME 构造 Blob 并触发下载", async () => {
     const globals = globalThis as typeof globalThis & { document?: Document };
     const originalDocument = globals.document;
     const originalCreateObjectURL = URL.createObjectURL;
@@ -188,6 +211,7 @@ describe("downloadAuditCsv", () => {
 
     try {
       downloadAuditCsv({ filename: "audit.csv", rows: 1, content: "﻿a,b\n1,2\n" });
+      await new Promise((resolve) => setTimeout(resolve, 0));
       expect((capturedBlob as Blob | null)?.type).toBe("text/csv;charset=utf-8");
       expect(anchor.download).toBe("audit.csv");
       expect(anchor.href).toBe("blob:audit");

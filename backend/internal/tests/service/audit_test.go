@@ -139,6 +139,18 @@ func TestAuditExportCSV(t *testing.T) {
 			TargetType: model.AuditTargetUser, TargetName: "=cmd", Result: model.AuditResultSuccess,
 			RequestID: "req-1", Detail: `{}`, Before: `null`, After: `null`,
 		},
+		{
+			ID: 2, CreatedAt: time.Now(), ActorName: "zhang", ActorRole: model.RoleSuperAdmin,
+			Module: model.AuditModuleUser, Action: model.AuditUserRoleChange,
+			TargetType: model.AuditTargetUser, TargetName: "\t=cmd", Result: model.AuditResultSuccess,
+			RequestID: "req-2", Detail: `{}`, Before: `null`, After: `null`,
+		},
+		{
+			ID: 3, CreatedAt: time.Now(), ActorName: "zhang", ActorRole: model.RoleSuperAdmin,
+			Module: model.AuditModuleUser, Action: model.AuditUserRoleChange,
+			TargetType: model.AuditTargetUser, TargetName: "\r=cmd", Result: model.AuditResultSuccess,
+			RequestID: "req-3", Detail: `{}`, Before: `null`, After: `null`,
+		},
 	}}
 	svc := service.NewAuditService(repo)
 	actor := service.Actor{ID: 3, Name: "zhang", Role: model.RoleSuperAdmin, RequestID: "req-export", UserAgent: "ua-test"}
@@ -146,11 +158,14 @@ func TestAuditExportCSV(t *testing.T) {
 	if err != nil {
 		t.Fatalf("导出失败: %v", err)
 	}
-	if result.Rows != 1 || !strings.HasPrefix(result.Content, "\ufeff") {
+	if result.Rows != 3 || !strings.HasPrefix(result.Content, "\ufeff") {
 		t.Fatalf("导出结果不对: rows=%d", result.Rows)
 	}
 	if !strings.Contains(result.Content, "时间") || !strings.Contains(result.Content, "'=cmd") {
 		t.Fatalf("CSV 内容缺少表头或未防公式注入: %s", result.Content)
+	}
+	if !strings.Contains(result.Content, "'\t=cmd") || !strings.Contains(result.Content, "'\r=cmd") {
+		t.Fatalf("CSV 未防 TAB/CR 前置的公式注入: %q", result.Content)
 	}
 	if len(repo.created) != 1 || repo.created[0].Action != model.AuditAuditExport {
 		t.Fatalf("导出应写一条审计: %+v", repo.created)

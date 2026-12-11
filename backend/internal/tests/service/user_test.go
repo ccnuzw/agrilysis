@@ -3,6 +3,7 @@ package service_test
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -174,8 +175,9 @@ func (f *fakeAuditRepo) ListByTarget(_ context.Context, userID uint64, page, siz
 
 // fakeSettingsRepo 是注册策略的内存实现。
 type fakeSettingsRepo struct {
-	mode    string
-	updates []string
+	mode      string
+	updates   []string
+	lastAudit *model.UserAuditLog
 }
 
 func (f *fakeSettingsRepo) GetRegistrationMode(context.Context) (string, error) {
@@ -185,9 +187,10 @@ func (f *fakeSettingsRepo) GetRegistrationMode(context.Context) (string, error) 
 	return f.mode, nil
 }
 
-func (f *fakeSettingsRepo) SetRegistrationMode(_ context.Context, mode string, _ uint64, _ *model.UserAuditLog) error {
+func (f *fakeSettingsRepo) SetRegistrationMode(_ context.Context, mode string, _ uint64, audit *model.UserAuditLog) error {
 	f.mode = mode
 	f.updates = append(f.updates, mode)
+	f.lastAudit = audit
 	return nil
 }
 
@@ -407,6 +410,98 @@ func TestRegistrationSettingRequiresSuperAdmin(t *testing.T) {
 	}
 	if settings.mode != model.RegistrationReview {
 		t.Errorf("策略未更新: %s", settings.mode)
+	}
+}
+
+// decodeAuditJSON 把审计 before/after 解析成 map，解析失败直接结束用例。
+func decodeAuditJSON(t *testing.T, raw string) map[string]any {
+	t.Helper()
+	var value map[string]any
+	if err := json.Unmarshal([]byte(raw), &value); err != nil {
+		t.Fatalf("审计 JSON 解析失败: %q (%v)", raw, err)
+	}
+	return value
+}
+
+// TestUserAuditRoleChangeBeforeAfter 覆盖设计 6.4：改角色写角色前后值。
+func TestUserAuditRoleChangeBeforeAfter(t *testing.T) {
+	repo := newFakeAdminRepo()
+	_, svc := newUserSvc(repo)
+	if _, err := svc.SetRole(context.Background(), superActor(), 3, model.RoleAdmin); err != nil {
+		t.Fatalf("改角色失败: %v", err)
+	}
+	got := repo.audits[0]
+	before := decodeAuditJSON(t, got.Before)
+	after := decodeAuditJSON(t, got.After)
+	if before["role"] != model.RoleUser || after["role"] != model.RoleAdmin {
+		t.Errorf("角色前后值不对: before=%v after=%v", before, after)
+	}
+}
+
+// TestUserAuditStatusChangeBeforeAfter 覆盖设计 6.4：改状态写状态前后值。
+func TestUserAuditStatusChangeBeforeAfter(t *testing.T) {
+	repo := newFakeAdminRepo()
+	_, svc := newUserSvc(repo)
+	if _, err := svc.SetStatus(context.Background(), adminActor(), 3, model.UserStatusDisabled); err != nil {
+		t.Fatalf("改状态失败: %v", err)
+	}
+	got := repo.audits[0]
+	before := decodeAuditJSON(t, got.Before)
+	after := decodeAuditJSON(t, got.After)
+	if before["status"] != float64(model.UserStatusActive) || after["status"] != float64(model.UserStatusDisabled) {
+		t.Errorf("状态前后值不对: before=%v after=%v", before, after)
+	}
+}
+
+// TestUserAuditCreateAfter 覆盖设计 6.4：管理员建号写 after 快照。
+func TestUserAuditCreateAfter(t *testing.T) {
+	repo := newFakeAdminRepo()
+	_, svc := newUserSvc(repo)
+	if _, _, err := svc.Create(context.Background(), superActor(), model.AdminCreateUserReq{
+		Username: "created", Email: "created@example.com", Nickname: "新用户", Role: model.RoleAdmin,
+	}); err != nil {
+		t.Fatalf("建号失败: %v", err)
+	}
+	got := repo.audits[0]
+	after := decodeAuditJSON(t, got.After)
+	if after["username"] != "created" || after["role"] != model.RoleAdmin || after["email"] != "created@example.com" {
+		t.Errorf("建号 after 字段不对: %v", after)
+	}
+	if got.Before != "null" {
+		t.Errorf("建号 before 应为 null，实际 %q", got.Before)
+	}
+}
+
+// TestUserAuditApproveBeforeAfter 覆盖设计 6.4：审核通过写状态前后值。
+func TestUserAuditApproveBeforeAfter(t *testing.T) {
+	repo := newFakeAdminRepo()
+	repo.users[4] = &model.User{BaseModel: model.BaseModel{ID: 4}, Username: "pending", Role: model.RoleUser, Status: model.UserStatusPending}
+	_, svc := newUserSvc(repo)
+	if _, err := svc.Approve(context.Background(), adminActor(), 4); err != nil {
+		t.Fatalf("审核失败: %v", err)
+	}
+	got := repo.audits[0]
+	before := decodeAuditJSON(t, got.Before)
+	after := decodeAuditJSON(t, got.After)
+	if before["status"] != float64(model.UserStatusPending) || after["status"] != float64(model.UserStatusActive) {
+		t.Errorf("审核前后值不对: before=%v after=%v", before, after)
+	}
+}
+
+// TestUserAuditRegistrationSettingBeforeAfter 覆盖设计 6.4：注册策略写模式前后值。
+func TestUserAuditRegistrationSettingBeforeAfter(t *testing.T) {
+	repo := newFakeAdminRepo()
+	settings, svc := newUserSvc(repo)
+	if err := svc.SetRegistrationMode(context.Background(), superActor(), model.RegistrationOpen); err != nil {
+		t.Fatalf("改注册策略失败: %v", err)
+	}
+	if settings.lastAudit == nil {
+		t.Fatal("没有写审计")
+	}
+	before := decodeAuditJSON(t, settings.lastAudit.Before)
+	after := decodeAuditJSON(t, settings.lastAudit.After)
+	if before["mode"] != model.RegistrationClosed || after["mode"] != model.RegistrationOpen {
+		t.Errorf("注册策略前后值不对: before=%v after=%v", before, after)
 	}
 }
 

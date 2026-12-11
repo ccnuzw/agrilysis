@@ -196,8 +196,13 @@ func (s *UserService) Create(ctx context.Context, actor Actor, req model.AdminCr
 		TokenVersion:       1,
 		MustChangePassword: true,
 	}
-	audit := s.auditFor(actor, nil, model.AuditUserCreate, map[string]any{
+	audit := s.auditChange(actor, nil, model.AuditUserCreate, map[string]any{
 		"role":                 role,
+		"must_change_password": true,
+	}, nil, map[string]any{
+		"username":             name,
+		"role":                 role,
+		"email":                mail,
 		"must_change_password": true,
 	})
 	if err := s.users.Create(ctx, u, audit, false); err != nil {
@@ -218,9 +223,13 @@ func (s *UserService) Approve(ctx context.Context, actor Actor, targetID uint64)
 	if err != nil {
 		return nil, err
 	}
-	audit := s.auditFor(actor, target, model.AuditUserApprove, map[string]any{
+	audit := s.auditChange(actor, target, model.AuditUserApprove, map[string]any{
 		"from_status": model.UserStatusPending,
 		"to_status":   model.UserStatusActive,
+	}, map[string]any{
+		"status": model.UserStatusPending,
+	}, map[string]any{
+		"status": model.UserStatusActive,
 	})
 	if err := s.users.SetStatus(ctx, targetID, model.UserStatusActive, audit); err != nil {
 		return nil, err
@@ -234,9 +243,13 @@ func (s *UserService) Reject(ctx context.Context, actor Actor, targetID uint64) 
 	if err != nil {
 		return nil, err
 	}
-	audit := s.auditFor(actor, target, model.AuditUserReject, map[string]any{
+	audit := s.auditChange(actor, target, model.AuditUserReject, map[string]any{
 		"from_status": model.UserStatusPending,
 		"to_status":   model.UserStatusDisabled,
+	}, map[string]any{
+		"status": model.UserStatusPending,
+	}, map[string]any{
+		"status": model.UserStatusDisabled,
 	})
 	if err := s.users.SetStatus(ctx, targetID, model.UserStatusDisabled, audit); err != nil {
 		return nil, err
@@ -267,9 +280,13 @@ func (s *UserService) SetRole(ctx context.Context, actor Actor, targetID uint64,
 			return nil, err
 		}
 	}
-	audit := s.auditFor(actor, target, model.AuditUserRoleChange, map[string]any{
+	audit := s.auditChange(actor, target, model.AuditUserRoleChange, map[string]any{
 		"from": target.Role,
 		"to":   role,
+	}, map[string]any{
+		"role": target.Role,
+	}, map[string]any{
+		"role": role,
 	})
 	// 1. 改角色后吊销旧令牌，目标用户需重新登录；审计与变更同事务。
 	if err := s.users.SetRole(ctx, targetID, role, audit); err != nil {
@@ -301,9 +318,13 @@ func (s *UserService) SetStatus(ctx context.Context, actor Actor, targetID uint6
 			return nil, err
 		}
 	}
-	audit := s.auditFor(actor, target, model.AuditUserStatusChange, map[string]any{
+	audit := s.auditChange(actor, target, model.AuditUserStatusChange, map[string]any{
 		"from": target.Status,
 		"to":   status,
+	}, map[string]any{
+		"status": target.Status,
+	}, map[string]any{
+		"status": status,
 	})
 	// 1. 停用后仓库会同事务递增版本，正在使用的令牌下一次请求即失效。
 	if err := s.users.SetStatus(ctx, targetID, status, audit); err != nil {
@@ -437,9 +458,13 @@ func (s *UserService) SetRegistrationMode(ctx context.Context, actor Actor, mode
 	if current == mode {
 		return nil
 	}
-	audit := s.auditFor(actor, nil, model.AuditRegistrationSetting, map[string]any{
+	audit := s.auditChange(actor, nil, model.AuditRegistrationSetting, map[string]any{
 		"from": current,
 		"to":   mode,
+	}, map[string]any{
+		"mode": current,
+	}, map[string]any{
+		"mode": mode,
 	})
 	audit.TargetName = "注册策略"
 	return s.settings.SetRegistrationMode(ctx, mode, actor.ID, audit)
@@ -473,6 +498,8 @@ func (s *UserService) auditFor(actor Actor, target *model.User, action string, d
 		TargetType: spec.TargetType,
 		Result:     model.AuditResultSuccess,
 		Detail:     auditDetail(detail),
+		Before:     "null",
+		After:      "null",
 		IP:         actor.IP,
 		UserAgent:  actor.UserAgent,
 		RequestID:  actor.RequestID,
@@ -484,6 +511,23 @@ func (s *UserService) auditFor(actor Actor, target *model.User, action string, d
 		entry.TargetUsername = target.Username
 	} else if spec.TargetType == model.AuditTargetSetting {
 		entry.TargetName = "系统设置"
+	}
+	return entry
+}
+
+// auditChange 组装带字段级变更的审计；detail 保留给用户详情旧时间线的摘要。
+func (s *UserService) auditChange(
+	actor Actor,
+	target *model.User,
+	action string,
+	detail, before, after map[string]any,
+) *model.UserAuditLog {
+	entry := s.auditFor(actor, target, action, detail)
+	if before != nil {
+		entry.Before = auditJSON(before)
+	}
+	if after != nil {
+		entry.After = auditJSON(after)
 	}
 	return entry
 }

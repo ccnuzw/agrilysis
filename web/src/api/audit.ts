@@ -132,6 +132,54 @@ export interface AuditPage {
   size: number;
 }
 
+/** 预设时间范围；`custom` 由页面单独处理。 */
+export type AuditPresetRange = "24h" | "7d" | "30d" | "90d";
+
+/** 预设范围对应的毫秒跨度。 */
+const PRESET_SPANS: Record<AuditPresetRange, number> = {
+  "24h": 24 * 60 * 60 * 1000,
+  "7d": 7 * 24 * 60 * 60 * 1000,
+  "30d": 30 * 24 * 60 * 60 * 1000,
+  "90d": 90 * 24 * 60 * 60 * 1000,
+};
+
+/**
+ * 计算预设时间的起止。
+ *
+ * 每次查询都重新计算，刷新后才能包含页面打开之后新产生的事件。
+ *
+ * @param range 预设范围
+ * @param now 当前时间戳
+ * @returns RFC3339 起止
+ */
+export function auditRangeBounds(
+  range: AuditPresetRange,
+  now = Date.now(),
+): { from: string; to: string } {
+  return {
+    from: new Date(now - PRESET_SPANS[range]).toISOString(),
+    to: new Date(now).toISOString(),
+  };
+}
+
+/**
+ * 用当前时间重算预设窗口，保留其它筛选条件。
+ *
+ * 自定义范围由用户明确指定起止，不在这里改写。
+ *
+ * @param query 当前筛选
+ * @param range 预设范围
+ * @param now 当前时间戳
+ * @returns 新的查询条件
+ */
+export function withFreshWindow(
+  query: AuditQuery,
+  range: AuditPresetRange,
+  now = Date.now(),
+): AuditQuery {
+  return { ...query, ...auditRangeBounds(range, now) };
+}
+
 /** 导出结果；content 为含 BOM 的 CSV 文本。 */
 export interface AuditExportResult {
   /** 建议文件名。 */
@@ -333,5 +381,6 @@ export function downloadAuditCsv(result: AuditExportResult): void {
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();
-  URL.revokeObjectURL(url);
+  // 部分浏览器异步读取 Blob，立即 revoke 可能中断下载；下一轮事件循环再释放。
+  setTimeout(() => URL.revokeObjectURL(url), 0);
 }

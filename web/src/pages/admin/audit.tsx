@@ -10,11 +10,13 @@ import {
 import { toast } from "sonner";
 
 import {
+  auditRangeBounds,
   downloadAuditCsv,
   exportAuditLogs,
   getAuditLog,
   getAuditMeta,
   listAuditLogs,
+  withFreshWindow,
   type AuditLogDetail,
   type AuditLogItem,
   type AuditMeta,
@@ -98,17 +100,9 @@ function isRangeKey(value: string | null): value is RangeKey {
   );
 }
 
-/** 计算预设时间范围的起止。 */
+/** 计算预设时间范围的起止；`custom` 由 URL 的 from/to 决定，这里只给它一个 7 天兜底。 */
 function rangeBounds(range: RangeKey, now = Date.now()): { from: string; to: string } {
-  const span =
-    range === "24h"
-      ? 24 * 60 * 60 * 1000
-      : range === "30d"
-        ? 30 * 24 * 60 * 60 * 1000
-        : range === "90d"
-          ? 90 * 24 * 60 * 60 * 1000
-          : 7 * 24 * 60 * 60 * 1000;
-  return { from: new Date(now - span).toISOString(), to: new Date(now).toISOString() };
+  return auditRangeBounds(range === "custom" ? "7d" : range, now);
 }
 
 /** 正整数解析；非法或空返回 0。 */
@@ -125,13 +119,18 @@ function readFilters(params: URLSearchParams): FilterState {
   const rawRange = params.get("range");
   const hasFromTo = params.has("from") || params.has("to");
   const range: RangeKey = isRangeKey(rawRange) ? rawRange : hasFromTo ? "custom" : "7d";
-  const fallback = rangeBounds(range === "custom" ? "7d" : range);
+  // 预设范围每次渲染按当前时间推导，URL 里只保留 range；自定义范围才读显式起止。
+  const bounds =
+    range === "custom"
+      ? { from: params.get("from") ?? "", to: params.get("to") ?? "" }
+      : rangeBounds(range);
+  const fallback = rangeBounds("7d");
   const page = Math.max(1, positiveInt(params.get("page")) || 1);
   return {
     range,
     query: {
-      from: params.get("from") || fallback.from,
-      to: params.get("to") || fallback.to,
+      from: bounds.from || fallback.from,
+      to: bounds.to || fallback.to,
       actor: params.get("actor") ?? "",
       actor_id: positiveInt(params.get("actor_id")),
       module: params.get("module") ?? "",
@@ -147,12 +146,14 @@ function readFilters(params: URLSearchParams): FilterState {
   };
 }
 
-/** 把筛选条件写回 URL。 */
+/** 把筛选条件写回 URL；预设范围只写 range，起止由查询时实时计算。 */
 function buildParams(filter: FilterState): URLSearchParams {
   const params = new URLSearchParams();
   params.set("range", filter.range);
-  params.set("from", filter.query.from);
-  params.set("to", filter.query.to);
+  if (filter.range === "custom") {
+    params.set("from", filter.query.from);
+    params.set("to", filter.query.to);
+  }
   if (filter.query.actor) {
     params.set("actor", filter.query.actor);
   }
@@ -334,7 +335,9 @@ export function AdminAuditPage() {
     const seq = ++loadSeq.current;
     setState("loading");
     try {
-      const page = await listAuditLogs(query);
+      // 预设范围在每次查询时重算结束时间，刷新后能看到页面打开之后的新事件。
+      const effective = filter.range === "custom" ? query : withFreshWindow(query, filter.range);
+      const page = await listAuditLogs(effective);
       if (seq !== loadSeq.current) {
         return;
       }
@@ -343,8 +346,8 @@ export function AdminAuditPage() {
       setUpdatedAt(new Date());
       setState("ok");
       const totalPages = Math.max(1, Math.ceil(page.total / page.size));
-      if (query.page > totalPages) {
-        const next = { ...filter, query: { ...query, page: totalPages } };
+      if (effective.page > totalPages) {
+        const next = { ...filter, query: { ...effective, page: totalPages } };
         setParamsRef.current(buildParams(next));
       }
     } catch (error) {
@@ -408,12 +411,8 @@ export function AdminAuditPage() {
 
   const setPreset = useCallback(
     (range: RangeKey) => {
-      if (range === "custom") {
-        apply({ range, query: { ...query, page: 1 } });
-        return;
-      }
-      const bounds = rangeBounds(range);
-      apply({ range, query: { ...query, ...bounds, page: 1 } });
+      // 起止由 readFilters 在下一轮按当前时间推导；URL 只记录预设。
+      apply({ range, query: { ...query, page: 1 } });
     },
     [apply, query],
   );
@@ -451,7 +450,9 @@ export function AdminAuditPage() {
     setExporting(true);
     setExportError("");
     try {
-      const result = await exportAuditLogs(query);
+      // 导出同样按当前时间重算预设窗口，避免导出页面打开时的旧区间。
+      const effective = filter.range === "custom" ? query : withFreshWindow(query, filter.range);
+      const result = await exportAuditLogs(effective);
       downloadAuditCsv(result);
       toast.success(`已导出 ${result.rows} 条审计记录`);
       setExportOpen(false);
@@ -465,7 +466,7 @@ export function AdminAuditPage() {
     } finally {
       setExporting(false);
     }
-  }, [query]);
+  }, [query, filter.range]);
 
   const totalPages = Math.max(1, Math.ceil(total / query.size));
   const updatedLabel = updatedAt ? updatedAt.toLocaleTimeString("zh-CN", { hour12: false }) : "—";
