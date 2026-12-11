@@ -5,6 +5,7 @@ import {
   MenuIcon,
   MoreHorizontalIcon,
   PaletteIcon,
+  ScrollTextIcon,
   UserRoundIcon,
   UsersIcon,
   XIcon,
@@ -38,6 +39,9 @@ const ADMIN_NAV = [
   { to: "/admin/models", label: "模型管理", icon: BotIcon },
 ] as const;
 
+/** 只有超级管理员可见的导航。 */
+const SUPER_ADMIN_NAV = [{ to: "/admin/audit", label: "操作审计", icon: ScrollTextIcon }] as const;
+
 /** 侧栏用户卡片里的角色名；与用户管理页保持同一套中文。 */
 function roleLabel(role: string): string {
   switch (role) {
@@ -64,7 +68,12 @@ export function AppShell() {
   const signOut = useAuthStore((state) => state.signOut);
   const role = useAuthStore((state) => state.user?.role);
   const showAdmin = role === "admin" || role === "super_admin";
-  const navItems = showAdmin ? [...NAV, ...ADMIN_NAV] : NAV;
+  const showSuperAdmin = role === "super_admin";
+  const navItems = showSuperAdmin
+    ? [...NAV, ...ADMIN_NAV, ...SUPER_ADMIN_NAV]
+    : showAdmin
+      ? [...NAV, ...ADMIN_NAV]
+      : NAV;
   const current =
     navItems.find((item) => pathname === item.to || pathname.startsWith(`${item.to}/`)) ??
     navItems[0];

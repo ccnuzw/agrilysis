@@ -24,6 +24,9 @@ const AdminUsersPage = lazy(() =>
 const AdminUserDetailPage = lazy(() =>
   import("@/pages/admin/user-detail").then((m) => ({ default: m.AdminUserDetailPage })),
 );
+const AdminAuditPage = lazy(() =>
+  import("@/pages/admin/audit").then((m) => ({ default: m.AdminAuditPage })),
+);
 const ModelProvidersPage = lazy(() =>
   import("@/pages/admin/models").then((m) => ({ default: m.ModelProvidersPage })),
 );
@@ -81,6 +84,14 @@ export const router = createBrowserRouter([
         element: (
           <RequireRole roles={["admin", "super_admin"]}>
             <AdminUserDetailPage />
+          </RequireRole>
+        ),
+      },
+      {
+        path: "admin/audit",
+        element: (
+          <RequireRole roles={["super_admin"]}>
+            <AdminAuditPage />
           </RequireRole>
         ),
       },

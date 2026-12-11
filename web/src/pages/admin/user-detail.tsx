@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 import {
   ArrowLeftIcon,
   KeyRoundIcon,
@@ -26,6 +26,7 @@ import {
   type AdminUser,
   type UserAuditEntry,
 } from "@/api/admin-users";
+import { getAuditMeta, type AuditMeta } from "@/api/audit";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -102,7 +103,10 @@ function detailText(detail: Record<string, unknown>): string {
   if (detail.token_version) {
     parts.push(`令牌 ${String(detail.token_version)}`);
   }
-  return parts.join(" · ") || JSON.stringify(detail);
+  if (parts.length > 0) {
+    return parts.join(" · ");
+  }
+  return Object.keys(detail).length > 0 ? JSON.stringify(detail) : "无变更摘要";
 }
 
 /** 状态徽标。 */
@@ -138,6 +142,21 @@ function RoleBadge({ role }: { role: string }) {
   );
 }
 
+/** 审计结果徽标。 */
+function AuditResultBadge({ result }: { result: "success" | "failure" }) {
+  const failed = result === "failure";
+  return (
+    <span
+      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[0.65rem] ${
+        failed ? "bg-destructive/10 text-destructive" : "bg-status-success/10 text-status-success"
+      }`}
+    >
+      <span aria-hidden className="size-1.5 rounded-full bg-current" />
+      {failed ? "失败" : "成功"}
+    </span>
+  );
+}
+
 /**
  * 用户详情页：独立路由 /admin/users/:id，容纳概览、安全操作与操作记录。
  *
@@ -154,6 +173,7 @@ export function AdminUserDetailPage() {
   const [user, setUser] = useState<AdminUser | null>(null);
   const [audits, setAudits] = useState<UserAuditEntry[]>([]);
   const [auditTotal, setAuditTotal] = useState(0);
+  const [auditMeta, setAuditMeta] = useState<AuditMeta | null>(null);
   const [busy, setBusy] = useState(false);
   const [roleOpen, setRoleOpen] = useState(false);
   const [roleValue, setRoleValue] = useState(ROLE_USER);
@@ -186,7 +206,19 @@ export function AdminUserDetailPage() {
     load();
   }, [load]);
 
+  useEffect(() => {
+    getAuditMeta()
+      .then(setAuditMeta)
+      .catch(() => {
+        /* 请求层已提示；操作记录回退到本地标签。 */
+      });
+  }, []);
+
   const isSuper = currentUser?.role === ROLE_SUPER_ADMIN;
+  const actionLabel = (action: string) =>
+    auditMeta?.actions.find((item) => item.action === action)?.label ??
+    ACTION_LABEL[action] ??
+    action;
   const canManage =
     !!user &&
     !!currentUser &&
@@ -377,8 +409,16 @@ export function AdminUserDetailPage() {
           </Card>
 
           <Card>
-            <CardHeader>
+            <CardHeader className="flex flex-row items-center justify-between gap-2">
               <CardTitle className="text-[0.9rem]">操作记录</CardTitle>
+              {isSuper && (
+                <Link
+                  to={`/admin/audit?range=90d&target_type=user&target_id=${user.id}`}
+                  className="text-[0.72rem] text-info hover:underline"
+                >
+                  查看全部操作
+                </Link>
+              )}
             </CardHeader>
             <CardContent>
               {audits.length === 0 ? (
@@ -394,16 +434,23 @@ export function AdminUserDetailPage() {
                         className="mt-1.5 size-1.5 shrink-0 rounded-full bg-border"
                       />
                       <div className="min-w-0">
-                        <p>
-                          <b>{ACTION_LABEL[entry.action] ?? entry.action}</b>
+                        <p className="flex flex-wrap items-center gap-2">
+                          <b>{actionLabel(entry.action)}</b>
+                          <AuditResultBadge result={entry.result} />
                           <span className="text-muted-foreground">
-                            {" "}
-                            · {entry.actor_name || "系统"}
+                            {entry.actor_name || "系统"}
                           </span>
                         </p>
                         <p className="text-[0.72rem] text-muted-foreground">
                           {detailText(entry.detail)} · {formatTime(entry.created_at)}
+                          {entry.ip ? ` · ${entry.ip}` : ""}
                         </p>
+                        {entry.result === "failure" && (
+                          <p className="text-[0.7rem] text-destructive">
+                            业务码 {entry.error_code}
+                            {entry.error_msg ? ` · ${entry.error_msg}` : ""}
+                          </p>
+                        )}
                       </div>
                     </div>
                   ))}
