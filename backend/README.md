@@ -117,6 +117,10 @@ curl -s http://127.0.0.1:8080/api/v1/auth/profile \
 | GET  | `/api/v1/admin/model-providers/:id/models` | 管理员 | 分页查询本地模型目录 |
 | PATCH | `/api/v1/admin/model-providers/:id/models/:modelID` | 管理员 | 单个模型开放/停用 |
 | POST | `/api/v1/admin/model-providers/:id/test` | 管理员 | 测试连通性、模型可用性与工具调用 |
+| GET  | `/api/v1/admin/audit-logs/meta` | 管理员 | 审计模块与动作目录，不含事件数据 |
+| GET  | `/api/v1/admin/audit-logs` | 超管 | 分页查询全局审计；默认 7 天、最多 90 天 |
+| GET  | `/api/v1/admin/audit-logs/:id` | 超管 | 审计详情，含 before/after/detail |
+| POST | `/api/v1/admin/audit-logs/export` | 超管 | 按筛选导出 CSV；最多 5000 条 |
 | GET  | `/api/v1/models` | 是 | 当前分类下用户可选的已开放模型 |
 | GET  | `/api/v1/auth/model-preference` | 是 | 当前用户的模型偏好与有效性 |
 | PUT  | `/api/v1/auth/model-preference` | 是 | 保存当前用户的模型偏好 |
@@ -156,6 +160,8 @@ curl -s http://127.0.0.1:8080/api/v1/auth/profile \
 | `10006` | 数据已被修改         | 409  |
 | `10007` | 不支持的请求方法     | 405  |
 | `10008` | 依赖服务不可用       | 503  |
+| `10009` | 审计查询跨度超过 90 天 | 400  |
+| `10010` | 审计导出超过 5000 条 | 400  |
 | `20001` | 用户名已被占用       | 409  |
 | `20002` | 用户名或密码不正确   | 401  |
 | `20003` | 账号已停用           | 403  |

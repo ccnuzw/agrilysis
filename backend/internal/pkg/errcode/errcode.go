@@ -69,6 +69,10 @@ var (
 	ErrMethodNotAllowed = New(10007, "不支持的请求方法", http.StatusMethodNotAllowed)
 	// ErrDependencyUnavailable 依赖（数据库、缓存）不可用，服务暂时干不了活。
 	ErrDependencyUnavailable = New(10008, "依赖服务不可用", http.StatusServiceUnavailable)
+	// ErrAuditRangeTooLarge 审计查询时间跨度超过 90 天。
+	ErrAuditRangeTooLarge = New(10009, "查询时间跨度不能超过 90 天", http.StatusBadRequest)
+	// ErrAuditExportTooLarge 审计导出结果超过 5000 条。
+	ErrAuditExportTooLarge = New(10010, "导出结果超过 5000 条，请缩小时间范围", http.StatusBadRequest)
 )
 
 // 用户与权限错误码（2xxxx）。已发布的数值不改（A9）。

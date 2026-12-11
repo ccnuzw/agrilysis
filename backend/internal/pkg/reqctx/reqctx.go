@@ -15,4 +15,6 @@ const (
 	Role = "role"
 	// BizCode 是业务错误码的键，由 response.Fail 写入，日志中间件读取（E7）。
 	BizCode = "biz_code"
+	// BizMsg 是业务错误提示的键，由 response.Fail 写入，失败审计读取。
+	BizMsg = "biz_msg"
 )

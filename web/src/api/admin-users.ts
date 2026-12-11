@@ -73,16 +73,38 @@ export interface UserAuditEntry {
   actor_id: number;
   /** 操作者名称。 */
   actor_name: string;
-  /** 目标用户 ID。 */
+  /** 操作者角色快照。 */
+  actor_role: string;
+  /** 审计模块。 */
+  module: string;
+  /** 严重级。 */
+  severity: "info" | "warning" | "critical";
+  /** 目标类型。 */
+  target_type: string;
+  /** 目标 ID。 */
+  target_id: number;
+  /** 目标名称快照。 */
+  target_name: string;
+  /** 目标用户 ID（旧字段）。 */
   target_user_id: number;
-  /** 目标用户名。 */
+  /** 目标用户名（旧字段）。 */
   target_username: string;
   /** 动作枚举。 */
   action: string;
+  /** 结果。 */
+  result: "success" | "failure";
+  /** 失败业务码。 */
+  error_code: number;
+  /** 失败提示。 */
+  error_msg: string;
   /** 变更摘要。 */
   detail: Record<string, unknown>;
   /** 来源 IP。 */
   ip?: string;
+  /** 来源 UA。 */
+  user_agent: string;
+  /** 请求 ID。 */
+  request_id: string;
   /** 发生时间。 */
   created_at: string;
 }
@@ -167,11 +189,23 @@ export function mapAuditEntry(raw: unknown): UserAuditEntry {
     id: source?.id ?? 0,
     actor_id: source?.actor_id ?? 0,
     actor_name: source?.actor_name ?? "",
+    actor_role: source?.actor_role ?? "",
+    module: source?.module ?? "",
+    severity:
+      source?.severity === "warning" || source?.severity === "critical" ? source.severity : "info",
+    target_type: source?.target_type ?? "user",
+    target_id: source?.target_id ?? source?.target_user_id ?? 0,
+    target_name: source?.target_name ?? source?.target_username ?? "",
     target_user_id: source?.target_user_id ?? 0,
     target_username: source?.target_username ?? "",
     action: source?.action ?? "",
+    result: source?.result === "failure" ? "failure" : "success",
+    error_code: source?.error_code ?? 0,
+    error_msg: source?.error_msg ?? "",
     detail: source?.detail ?? {},
     ...(source?.ip ? { ip: source.ip } : {}),
+    user_agent: source?.user_agent ?? "",
+    request_id: source?.request_id ?? "",
     created_at: source?.created_at ?? "",
   };
 }

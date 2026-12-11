@@ -31,6 +31,8 @@ type Deps struct {
 	UserAdmin *service.UserService
 	// ModelProviders 提供模型供应商、模型目录与用户偏好。
 	ModelProviders *service.ModelProviderService
+	// Audit 提供操作审计查询、目录与导出；为 nil 时不注册审计路由。
+	Audit *service.AuditService
 	// AuthStore 供鉴权中间件校验 token_version、状态与角色；为 nil 时只验签。
 	AuthStore middleware.UserStateStore
 	// AuthLimiter 按 IP 限制登录/注册；为 nil 时跳过。
@@ -93,11 +95,16 @@ func registerAuthRoutes(v1 *gin.RouterGroup, d Deps) {
 	v1.POST("/auth/login", rateLimited, authHandler.Login)
 	v1.GET("/auth/registration-policy", authHandler.RegistrationPolicy)
 
-	authed := v1.Group("", middleware.Auth(d.Config.Auth.Secret, d.Config.Auth.Issuer, d.AuthStore))
+	var auditRecorder middleware.AuditRecorder
+	if d.Audit != nil {
+		auditRecorder = d.Audit
+	}
+	authed := v1.Group("", middleware.Auth(d.Config.Auth.Secret, d.Config.Auth.Issuer, d.AuthStore), middleware.AuditFailure(auditRecorder))
 	authed.GET("/auth/profile", authHandler.Profile)
 	registerAccountRoutes(authed, d)
 	registerModelProviderRoutes(authed, d)
 	registerAdminRoutes(authed, d)
+	registerAuditRoutes(authed, d)
 }
 
 // registerAccountRoutes 注册登录用户的自助管理接口。
@@ -157,6 +164,21 @@ func registerAdminRoutes(authed *gin.RouterGroup, d Deps) {
 	admin.GET("/users/:id/audit", userAdminHandler.Audit)
 	admin.GET("/settings/registration", userAdminHandler.GetRegistration)
 	admin.PUT("/settings/registration", userAdminHandler.UpdateRegistration)
+}
+
+// registerAuditRoutes 注册操作审计接口；meta 对管理员开放，全局列表/详情/导出只给超管。
+func registerAuditRoutes(authed *gin.RouterGroup, d Deps) {
+	if d.Audit == nil {
+		return
+	}
+	auditHandler := handler.NewAuditHandler(d.Audit)
+	admin := authed.Group("/admin", middleware.RequireRole(model.RoleAdmin, model.RoleSuperAdmin))
+	admin.GET("/audit-logs/meta", auditHandler.Meta)
+
+	superAdmin := authed.Group("/admin", middleware.RequireRole(model.RoleSuperAdmin))
+	superAdmin.GET("/audit-logs", auditHandler.List)
+	superAdmin.GET("/audit-logs/:id", auditHandler.Get)
+	superAdmin.POST("/audit-logs/export", auditHandler.Export)
 }
 
 // ginMode 把配置里的模式转成 gin 常量。

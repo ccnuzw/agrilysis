@@ -54,7 +54,7 @@ func (h *ModelProviderHandler) Create(c *gin.Context) {
 		response.Fail(c, errcode.ErrBadRequest.WithMsg("请填写名称、协议、根地址和 API Key"))
 		return
 	}
-	item, err := h.svc.Create(c.Request.Context(), req)
+	item, err := h.svc.Create(c.Request.Context(), req, currentActor(c))
 	if err != nil {
 		response.Fail(c, err)
 		return
@@ -69,7 +69,7 @@ func (h *ModelProviderHandler) Reorder(c *gin.Context) {
 		response.Fail(c, errcode.ErrBadRequest.WithMsg("排序列表格式不正确"))
 		return
 	}
-	if err := h.svc.Reorder(c.Request.Context(), req.IDs); err != nil {
+	if err := h.svc.Reorder(c.Request.Context(), req.IDs, currentActor(c)); err != nil {
 		response.Fail(c, err)
 		return
 	}
@@ -88,7 +88,7 @@ func (h *ModelProviderHandler) Update(c *gin.Context) {
 		response.Fail(c, errcode.ErrBadRequest.WithMsg("参数格式不正确"))
 		return
 	}
-	item, err := h.svc.Update(c.Request.Context(), id, req)
+	item, err := h.svc.Update(c.Request.Context(), id, req, currentActor(c))
 	if err != nil {
 		response.Fail(c, err)
 		return
@@ -103,7 +103,7 @@ func (h *ModelProviderHandler) Delete(c *gin.Context) {
 		response.Fail(c, err)
 		return
 	}
-	if err := h.svc.Delete(c.Request.Context(), id); err != nil {
+	if err := h.svc.Delete(c.Request.Context(), id, currentActor(c)); err != nil {
 		response.Fail(c, err)
 		return
 	}
@@ -117,7 +117,7 @@ func (h *ModelProviderHandler) Sync(c *gin.Context) {
 		response.Fail(c, err)
 		return
 	}
-	result, err := h.svc.SyncModels(c.Request.Context(), id)
+	result, err := h.svc.SyncModels(c.Request.Context(), id, currentActor(c))
 	if err != nil {
 		response.Fail(c, err)
 		return
@@ -170,7 +170,7 @@ func (h *ModelProviderHandler) UpdateModel(c *gin.Context) {
 		response.Fail(c, errcode.ErrBadRequest.WithMsg("请选择开放状态"))
 		return
 	}
-	item, err := h.svc.SetModelEnabled(c.Request.Context(), providerID, modelRowID, *req.Enabled)
+	item, err := h.svc.SetModelEnabled(c.Request.Context(), providerID, modelRowID, *req.Enabled, currentActor(c))
 	if err != nil {
 		response.Fail(c, err)
 		return

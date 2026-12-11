@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -101,18 +102,24 @@ type AuthService struct {
 	users    UserRepository
 	settings RegistrationSettings
 	opts     AuthOptions
+	audits   AuditWriter
 }
 
-// NewAuthService 构造认证服务。
-func NewAuthService(users UserRepository, settings RegistrationSettings, opts AuthOptions) *AuthService {
-	return &AuthService{users: users, settings: settings, opts: opts}
+// NewAuthService 构造认证服务；audits 可选，为 nil 时不写登录审计。
+func NewAuthService(users UserRepository, settings RegistrationSettings, opts AuthOptions, audits ...AuditWriter) *AuthService {
+	svc := &AuthService{users: users, settings: settings, opts: opts}
+	if len(audits) > 0 {
+		svc.audits = audits[0]
+	}
+	return svc
 }
 
 // Register 注册并直接签发令牌。
 //
 // 注册即登录，少一次往返；重名靠数据库唯一索引兜底，不靠「先查再插」——
 // 那样在并发下会漏。空库（bootstrap）忽略注册策略，第一个用户成为超管。
-func (s *AuthService) Register(ctx context.Context, username, email, password, nickname string) (*RegisterResult, error) {
+func (s *AuthService) Register(ctx context.Context, username, email, password, nickname string, metas ...RequestMeta) (*RegisterResult, error) {
+	meta := firstRequestMeta(metas)
 	name, mail, nick, err := validateRegistration(username, email, password, nickname)
 	if err != nil {
 		return nil, err
@@ -141,10 +148,19 @@ func (s *AuthService) Register(ctx context.Context, username, email, password, n
 		Role:         model.RoleUser,
 		TokenVersion: 1,
 	}
+	registerSpec, _ := model.AuditSpec(model.AuditUserRegister)
 	audit := &model.UserAuditLog{
-		ActorName: name,
-		Action:    model.AuditUserRegister,
-		Detail:    auditDetail(map[string]any{"mode": mode, "status": status}),
+		ActorName:  name,
+		Module:     registerSpec.Module,
+		Action:     model.AuditUserRegister,
+		Severity:   registerSpec.Severity,
+		TargetType: registerSpec.TargetType,
+		TargetName: name,
+		Result:     model.AuditResultSuccess,
+		IP:         meta.IP,
+		UserAgent:  meta.UserAgent,
+		RequestID:  meta.RequestID,
+		Detail:     auditDetail(map[string]any{"mode": mode, "status": status}),
 	}
 	if err := s.users.Create(ctx, u, audit, true); err != nil {
 		if errors.Is(err, model.ErrEmailTaken) {
@@ -213,7 +229,8 @@ func (s *AuthService) registrationMode(ctx context.Context) (string, bool, error
 // Login 校验凭证并签发令牌。
 //
 // 用户不存在与密码错误返回同一个错误：区分它们等于告诉攻击者「这个账号存在」。
-func (s *AuthService) Login(ctx context.Context, username, password string) (*LoginResult, error) {
+func (s *AuthService) Login(ctx context.Context, username, password string, metas ...RequestMeta) (*LoginResult, error) {
+	meta := firstRequestMeta(metas)
 	name := normalizeUsername(username)
 	if err := checkLimit(ctx, s.opts.Limiter, "auth:login:"+name); err != nil {
 		return nil, err
@@ -221,17 +238,21 @@ func (s *AuthService) Login(ctx context.Context, username, password string) (*Lo
 	u, err := s.users.GetByUsername(ctx, name)
 	if err != nil {
 		if errors.Is(err, model.ErrNotFound) {
+			s.recordAuthEvent(ctx, meta, 0, name, "", model.AuditAuthLoginFailed, model.AuditResultFailure, errcode.ErrInvalidCredentials.Code, errcode.ErrInvalidCredentials.Msg)
 			return nil, errcode.ErrInvalidCredentials
 		}
 		return nil, err
 	}
 	if err := bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(password)); err != nil {
+		s.recordAuthEvent(ctx, meta, u.ID, u.Username, u.Role, model.AuditAuthLoginFailed, model.AuditResultFailure, errcode.ErrInvalidCredentials.Code, errcode.ErrInvalidCredentials.Msg)
 		return nil, errcode.ErrInvalidCredentials
 	}
 	if u.Status == model.UserStatusPending {
+		s.recordAuthEvent(ctx, meta, u.ID, u.Username, u.Role, model.AuditAuthLoginFailed, model.AuditResultFailure, errcode.ErrUserPending.Code, errcode.ErrUserPending.Msg)
 		return nil, errcode.ErrUserPending
 	}
 	if u.Status != model.UserStatusActive {
+		s.recordAuthEvent(ctx, meta, u.ID, u.Username, u.Role, model.AuditAuthLoginFailed, model.AuditResultFailure, errcode.ErrUserDisabled.Code, errcode.ErrUserDisabled.Msg)
 		return nil, errcode.ErrUserDisabled
 	}
 
@@ -239,7 +260,45 @@ func (s *AuthService) Login(ctx context.Context, username, password string) (*Lo
 	// 登录成功是主流程，刷新登录时间失败不该把登录打回去，所以显式忽略。
 	_ = s.users.TouchLogin(ctx, u.ID, now)
 	u.LastLoginAt = &now
-	return s.issue(u)
+	login, err := s.issue(u)
+	if err != nil {
+		return nil, err
+	}
+	s.recordAuthEvent(ctx, meta, u.ID, u.Username, u.Role, model.AuditAuthLogin, model.AuditResultSuccess, 0, "")
+	return login, nil
+}
+
+// recordAuthEvent 写登录成功/失败事件；写入失败只记日志，不影响登录结果。
+func (s *AuthService) recordAuthEvent(ctx context.Context, meta RequestMeta, actorID uint64, actorName, actorRole, action, result string, code int, msg string) {
+	if s.audits == nil {
+		return
+	}
+	spec, _ := model.AuditSpec(action)
+	entry := &model.AuditLog{
+		ActorID:    actorID,
+		ActorName:  actorName,
+		ActorRole:  actorRole,
+		Module:     spec.Module,
+		Action:     action,
+		Severity:   spec.Severity,
+		TargetType: model.AuditTargetUser,
+		TargetID:   actorID,
+		TargetName: actorName,
+		Result:     result,
+		ErrorCode:  code,
+		ErrorMsg:   msg,
+		IP:         meta.IP,
+		UserAgent:  meta.UserAgent,
+		RequestID:  meta.RequestID,
+		Detail:     "{}",
+		Before:     "null",
+		After:      "null",
+	}
+	writeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), auditWriteTimeout)
+	defer cancel()
+	if err := s.audits.Write(writeCtx, entry); err != nil {
+		slog.Warn("写入登录审计失败", "request_id", meta.RequestID, "action", action, "err", err.Error())
+	}
 }
 
 // Profile 取当前登录用户。

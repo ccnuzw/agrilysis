@@ -70,7 +70,8 @@ func (s *AccountService) UpdateProfile(ctx context.Context, userID uint64, nickn
 }
 
 // ChangePassword 校验原密码后修改密码，并返回使用新令牌版本签发的令牌。
-func (s *AccountService) ChangePassword(ctx context.Context, userID uint64, oldPassword, newPassword string) (*LoginResult, error) {
+func (s *AccountService) ChangePassword(ctx context.Context, userID uint64, oldPassword, newPassword string, actors ...Actor) (*LoginResult, error) {
+	actor := firstActor(actors)
 	u, err := s.users.GetByID(ctx, userID)
 	if err != nil {
 		return nil, err
@@ -91,12 +92,23 @@ func (s *AccountService) ChangePassword(ctx context.Context, userID uint64, oldP
 		return nil, fmt.Errorf("生成密码哈希失败: %w", err)
 	}
 	// 3. 更新哈希时清除首登改密标记并递增令牌版本；审计与更新同事务。
+	changeSpec, _ := model.AuditSpec(model.AuditUserPasswordChange)
 	audit := &model.UserAuditLog{
 		ActorID:        u.ID,
 		ActorName:      u.Username,
+		ActorRole:      u.Role,
+		Module:         changeSpec.Module,
+		Action:         model.AuditUserPasswordChange,
+		Severity:       changeSpec.Severity,
+		TargetType:     changeSpec.TargetType,
+		TargetID:       u.ID,
+		TargetName:     u.Username,
+		Result:         model.AuditResultSuccess,
 		TargetUserID:   u.ID,
 		TargetUsername: u.Username,
-		Action:         model.AuditUserPasswordChange,
+		IP:             actor.IP,
+		UserAgent:      actor.UserAgent,
+		RequestID:      actor.RequestID,
 		Detail:         auditDetail(map[string]any{"self": true}),
 	}
 	if err := s.users.UpdatePassword(ctx, userID, string(hash), time.Now(), false, audit); err != nil {
@@ -109,10 +121,28 @@ func (s *AccountService) ChangePassword(ctx context.Context, userID uint64, oldP
 	return issueToken(s.opts, updated)
 }
 
-// LogoutAll 吊销当前用户的全部令牌。
-func (s *AccountService) LogoutAll(ctx context.Context, userID uint64) error {
+// LogoutAll 吊销当前用户的全部令牌；审计与更新同事务。
+func (s *AccountService) LogoutAll(ctx context.Context, userID uint64, actors ...Actor) error {
+	actor := firstActor(actors)
+	spec, _ := model.AuditSpec(model.AuditAuthLogoutAll)
+	audit := &model.UserAuditLog{
+		ActorID:    actor.ID,
+		ActorName:  actor.Name,
+		ActorRole:  actor.Role,
+		Module:     spec.Module,
+		Action:     model.AuditAuthLogoutAll,
+		Severity:   spec.Severity,
+		TargetType: model.AuditTargetUser,
+		TargetID:   userID,
+		TargetName: actor.Name,
+		Result:     model.AuditResultSuccess,
+		IP:         actor.IP,
+		UserAgent:  actor.UserAgent,
+		RequestID:  actor.RequestID,
+		Detail:     auditDetail(map[string]any{"token_version": "incremented"}),
+	}
 	// 1. 递增版本即可：鉴权中间件每个请求都会比对 token_version。
-	return s.users.IncrementTokenVersion(ctx, userID, nil)
+	return s.users.IncrementTokenVersion(ctx, userID, audit)
 }
 
 // normalizeNickname 去掉首尾空白并校验长度。

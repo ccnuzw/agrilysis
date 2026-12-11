@@ -104,11 +104,17 @@ func insertUserAudit(tx *gorm.DB, u *model.User, audit *model.UserAuditLog) erro
 	if audit == nil {
 		return nil
 	}
+	audit.TargetType = model.AuditTargetUser
+	audit.TargetID = u.ID
+	audit.TargetName = u.Username
 	audit.TargetUserID = u.ID
 	audit.TargetUsername = u.Username
 	if audit.ActorID == 0 {
 		audit.ActorID = u.ID
 		audit.ActorName = u.Username
+	}
+	if audit.ActorRole == "" {
+		audit.ActorRole = u.Role
 	}
 	return insertAuditTx(tx, audit)
 }

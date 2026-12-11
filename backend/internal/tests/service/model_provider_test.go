@@ -23,13 +23,14 @@ import (
 type fakeProviderRepo struct {
 	items  map[uint64]*model.Provider
 	nextID uint64
+	audits []*model.AuditLog
 }
 
 func newFakeProviderRepo() *fakeProviderRepo {
 	return &fakeProviderRepo{items: map[uint64]*model.Provider{}}
 }
 
-func (f *fakeProviderRepo) Create(_ context.Context, p *model.Provider) error {
+func (f *fakeProviderRepo) Create(_ context.Context, p *model.Provider, audit *model.AuditLog) error {
 	for _, item := range f.items {
 		if item.Name == p.Name {
 			return model.ErrConflict
@@ -38,6 +39,9 @@ func (f *fakeProviderRepo) Create(_ context.Context, p *model.Provider) error {
 	f.nextID++
 	p.ID = f.nextID
 	f.items[p.ID] = p
+	if audit != nil {
+		f.audits = append(f.audits, audit)
+	}
 	return nil
 }
 
@@ -66,13 +70,16 @@ func (f *fakeProviderRepo) NextSortOrder(context.Context) (int, error) {
 	return maxOrder + 1, nil
 }
 
-func (f *fakeProviderRepo) Reorder(_ context.Context, ids []uint64) error {
+func (f *fakeProviderRepo) Reorder(_ context.Context, ids []uint64, audit *model.AuditLog) error {
 	for i, id := range ids {
 		item, ok := f.items[id]
 		if !ok {
 			return model.ErrNotFound
 		}
 		item.SortOrder = i + 1
+	}
+	if audit != nil {
+		f.audits = append(f.audits, audit)
 	}
 	return nil
 }
@@ -85,7 +92,7 @@ func (f *fakeProviderRepo) GetByID(_ context.Context, id uint64) (*model.Provide
 	return item, nil
 }
 
-func (f *fakeProviderRepo) Update(_ context.Context, id uint64, fields map[string]any) error {
+func (f *fakeProviderRepo) Update(_ context.Context, id uint64, fields map[string]any, audit *model.AuditLog) error {
 	item, ok := f.items[id]
 	if !ok {
 		return model.ErrNotFound
@@ -105,11 +112,17 @@ func (f *fakeProviderRepo) Update(_ context.Context, id uint64, fields map[strin
 	if key, ok := fields["api_key_encrypted"].(string); ok {
 		item.APIKeyEncrypted = key
 	}
+	if audit != nil {
+		f.audits = append(f.audits, audit)
+	}
 	return nil
 }
 
-func (f *fakeProviderRepo) Delete(_ context.Context, id uint64) error {
+func (f *fakeProviderRepo) Delete(_ context.Context, id uint64, audit *model.AuditLog) error {
 	delete(f.items, id)
+	if audit != nil {
+		f.audits = append(f.audits, audit)
+	}
 	return nil
 }
 
@@ -117,13 +130,14 @@ func (f *fakeProviderRepo) Delete(_ context.Context, id uint64) error {
 type fakeModelRepo struct {
 	items  map[uint64]*model.ProviderModel
 	nextID uint64
+	audits []*model.AuditLog
 }
 
 func newFakeModelRepo() *fakeModelRepo {
 	return &fakeModelRepo{items: map[uint64]*model.ProviderModel{}}
 }
 
-func (f *fakeModelRepo) Sync(_ context.Context, providerID uint64, models []model.ProviderModel, syncedAt time.Time) (model.SyncModelsResult, error) {
+func (f *fakeModelRepo) Sync(_ context.Context, providerID uint64, models []model.ProviderModel, syncedAt time.Time, audit *model.AuditLog) (model.SyncModelsResult, error) {
 	result := model.SyncModelsResult{SyncedAt: syncedAt}
 	existing := map[string]*model.ProviderModel{}
 	for _, item := range f.items {
@@ -162,6 +176,9 @@ func (f *fakeModelRepo) Sync(_ context.Context, providerID uint64, models []mode
 			delete(f.items, id)
 			result.Deleted++
 		}
+	}
+	if audit != nil {
+		f.audits = append(f.audits, audit)
 	}
 	return result, nil
 }
@@ -216,12 +233,15 @@ func (f *fakeModelRepo) GetByProviderAndModelID(_ context.Context, providerID ui
 	return nil, model.ErrNotFound
 }
 
-func (f *fakeModelRepo) SetEnabled(_ context.Context, providerID, id uint64, enabled bool) error {
+func (f *fakeModelRepo) SetEnabled(_ context.Context, providerID, id uint64, enabled bool, audit *model.AuditLog) error {
 	item, ok := f.items[id]
 	if !ok || item.ProviderID != providerID {
 		return model.ErrNotFound
 	}
 	item.Enabled = enabled
+	if audit != nil {
+		f.audits = append(f.audits, audit)
+	}
 	return nil
 }
 
@@ -529,12 +549,15 @@ func TestModelProviderSyncModelsAlignsAndKeepsEnabled(t *testing.T) {
 	svc := newModelProviderService(providers, models, newFakePrefRepo())
 	provider := createProvider(t, svc, server.URL)
 
-	result, err := svc.SyncModels(context.Background(), provider.ID)
+	result, err := svc.SyncModels(context.Background(), provider.ID, service.Actor{ID: 1, Name: "root", Role: model.RoleSuperAdmin})
 	if err != nil {
 		t.Fatalf("同步失败: %v", err)
 	}
 	if result.Added != 2 || result.Updated != 0 || result.Deleted != 0 {
 		t.Errorf("首次同步结果不对: %+v", result)
+	}
+	if got := models.audits[len(models.audits)-1]; got.Action != model.AuditProviderSync {
+		t.Fatalf("同步应写审计: %+v", got)
 	}
 	item, err := models.GetByProviderAndModelID(context.Background(), provider.ID, "gpt-4o")
 	if err != nil {
@@ -547,11 +570,14 @@ func TestModelProviderSyncModelsAlignsAndKeepsEnabled(t *testing.T) {
 		t.Errorf("test-model 应识别为 chat，实际 %s", item.ModelType)
 	}
 
-	if _, err := svc.SetModelEnabled(context.Background(), provider.ID, item.ID, true); err != nil {
+	if _, err := svc.SetModelEnabled(context.Background(), provider.ID, item.ID, true, service.Actor{ID: 1, Name: "root", Role: model.RoleSuperAdmin}); err != nil {
 		t.Fatalf("开放模型失败: %v", err)
 	}
+	if got := models.audits[len(models.audits)-1]; got.Action != model.AuditProviderModelToggle {
+		t.Fatalf("模型启停应写审计: %+v", got)
+	}
 	remoteIDs = []string{"gpt-4o"}
-	result, err = svc.SyncModels(context.Background(), provider.ID)
+	result, err = svc.SyncModels(context.Background(), provider.ID, service.Actor{ID: 1, Name: "root", Role: model.RoleSuperAdmin})
 	if err != nil {
 		t.Fatalf("第二次同步失败: %v", err)
 	}
@@ -718,5 +744,58 @@ func TestModelProviderTestFallsBackToDisabledChatModel(t *testing.T) {
 	}
 	if result.Model != "gpt-4o" || !result.ChatOK {
 		t.Errorf("回退测试结果不对: %+v", result)
+	}
+}
+
+func TestModelProviderWritesAudit(t *testing.T) {
+	providers := newFakeProviderRepo()
+	models := newFakeModelRepo()
+	svc := newModelProviderService(providers, models, newFakePrefRepo())
+	ctx := context.Background()
+	actor := service.Actor{ID: 1, Name: "root", Role: model.RoleSuperAdmin, IP: "10.0.0.9", RequestID: "prov-1", UserAgent: "ua-prov"}
+
+	first, err := svc.Create(ctx, model.CreateModelProviderReq{
+		Name: "first", Protocol: "openai", BaseURL: "https://api.example.com/v1", APIKey: "sk-test", Enabled: true,
+	}, actor)
+	if err != nil {
+		t.Fatalf("新增失败: %v", err)
+	}
+	if len(providers.audits) != 1 {
+		t.Fatalf("新增应写审计，实际 %d", len(providers.audits))
+	}
+	createAudit := providers.audits[0]
+	if createAudit.Action != model.AuditProviderCreate || createAudit.ActorID != 1 || createAudit.RequestID != "prov-1" {
+		t.Fatalf("新增审计不对: %+v", createAudit)
+	}
+
+	second, err := svc.Create(ctx, model.CreateModelProviderReq{
+		Name: "second", Protocol: "openai", BaseURL: "https://api.example.com/v1", APIKey: "sk-test", Enabled: true,
+	}, actor)
+	if err != nil {
+		t.Fatalf("新增第二个失败: %v", err)
+	}
+
+	name := "renamed"
+	if _, err := svc.Update(ctx, first.ID, model.UpdateModelProviderReq{Name: &name}, actor); err != nil {
+		t.Fatalf("更新失败: %v", err)
+	}
+	updateAudit := providers.audits[len(providers.audits)-1]
+	if updateAudit.Action != model.AuditProviderUpdate || !strings.Contains(updateAudit.Before, "first") || !strings.Contains(updateAudit.After, "renamed") {
+		t.Fatalf("更新审计不对: %+v", updateAudit)
+	}
+
+	if err := svc.Reorder(ctx, []uint64{second.ID, first.ID}, actor); err != nil {
+		t.Fatalf("排序失败: %v", err)
+	}
+	if got := providers.audits[len(providers.audits)-1]; got.Action != model.AuditProviderReorder {
+		t.Fatalf("排序审计不对: %+v", got)
+	}
+
+	if err := svc.Delete(ctx, second.ID, actor); err != nil {
+		t.Fatalf("删除失败: %v", err)
+	}
+	deleteAudit := providers.audits[len(providers.audits)-1]
+	if deleteAudit.Action != model.AuditProviderDelete || deleteAudit.Before == "" {
+		t.Fatalf("删除审计不对: %+v", deleteAudit)
 	}
 }

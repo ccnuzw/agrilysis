@@ -56,6 +56,7 @@ func OKPage(c *gin.Context, p Page) {
 func Fail(c *gin.Context, err error) {
 	e := errcode.From(err)
 	c.Set(reqctx.BizCode, e.Code)
+	c.Set(reqctx.BizMsg, e.Msg)
 	c.AbortWithStatusJSON(e.Status, Body{
 		Code:      e.Code,
 		Msg:       e.Msg,

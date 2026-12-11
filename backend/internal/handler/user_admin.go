@@ -7,7 +7,6 @@ import (
 
 	"github.com/ccnuzw/agrilysis/internal/model"
 	"github.com/ccnuzw/agrilysis/internal/pkg/errcode"
-	"github.com/ccnuzw/agrilysis/internal/pkg/reqctx"
 	"github.com/ccnuzw/agrilysis/internal/pkg/response"
 	"github.com/ccnuzw/agrilysis/internal/service"
 )
@@ -223,16 +222,6 @@ func (h *UserAdminHandler) UpdateRegistration(c *gin.Context) {
 		return
 	}
 	response.OK(c, nil)
-}
-
-// currentActor 从上下文取出当前操作者，交给 service。
-func currentActor(c *gin.Context) service.Actor {
-	return service.Actor{
-		ID:   c.GetUint64(reqctx.UserID),
-		Name: c.GetString(reqctx.Username),
-		Role: c.GetString(reqctx.Role),
-		IP:   c.ClientIP(),
-	}
 }
 
 // parseUserFilter 从查询串解析分页与筛选条件。

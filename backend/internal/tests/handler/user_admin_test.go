@@ -158,13 +158,13 @@ func (r *adminUserRepo) CountActiveSuperAdmins(context.Context) (int64, error) {
 }
 
 // signAs 签发带角色与版本号的令牌。
-func signAs(t *testing.T, userID uint64, role string, version int64) string {
+func signAs(t *testing.T, userID uint64, role string) string {
 	t.Helper()
 	raw, err := token.Sign(authTestSecret, token.Claims{
 		UserID:    userID,
 		Username:  "tester",
 		Role:      role,
-		Version:   version,
+		Version:   1,
 		Issuer:    "agrilysis",
 		IssuedAt:  time.Now().Unix(),
 		ExpiresAt: time.Now().Add(time.Hour).Unix(),
@@ -206,7 +206,7 @@ func newUserEngine(t *testing.T, repo *adminUserRepo, store *stateStore) (*gin.E
 		adminGroup.GET("/settings/registration", admin.GetRegistration)
 		adminGroup.PUT("/settings/registration", admin.UpdateRegistration)
 	})
-	return engine, signAs(t, 1, model.RoleSuperAdmin, 1), signAs(t, 2, model.RoleUser, 1)
+	return engine, signAs(t, 1, model.RoleSuperAdmin), signAs(t, 2, model.RoleUser)
 }
 
 func TestAccountUpdateProfile(t *testing.T) {

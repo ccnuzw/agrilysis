@@ -18,6 +18,7 @@ import (
 type fakeAccountRepo struct {
 	users       map[uint64]*model.User
 	incremented uint64
+	audits      []*model.UserAuditLog
 }
 
 func (f *fakeAccountRepo) GetByID(_ context.Context, id uint64) (*model.User, error) {
@@ -38,7 +39,7 @@ func (f *fakeAccountRepo) UpdateProfile(_ context.Context, id uint64, nickname, 
 	return nil
 }
 
-func (f *fakeAccountRepo) UpdatePassword(_ context.Context, id uint64, hash string, at time.Time, mustChange bool, _ *model.UserAuditLog) error {
+func (f *fakeAccountRepo) UpdatePassword(_ context.Context, id uint64, hash string, at time.Time, mustChange bool, audit *model.UserAuditLog) error {
 	u, ok := f.users[id]
 	if !ok {
 		return model.ErrNotFound
@@ -47,16 +48,22 @@ func (f *fakeAccountRepo) UpdatePassword(_ context.Context, id uint64, hash stri
 	u.PasswordChangedAt = &at
 	u.MustChangePassword = mustChange
 	u.TokenVersion++
+	if audit != nil {
+		f.audits = append(f.audits, audit)
+	}
 	return nil
 }
 
-func (f *fakeAccountRepo) IncrementTokenVersion(_ context.Context, id uint64, _ *model.UserAuditLog) error {
+func (f *fakeAccountRepo) IncrementTokenVersion(_ context.Context, id uint64, audit *model.UserAuditLog) error {
 	u, ok := f.users[id]
 	if !ok {
 		return model.ErrNotFound
 	}
 	u.TokenVersion++
 	f.incremented = id
+	if audit != nil {
+		f.audits = append(f.audits, audit)
+	}
 	return nil
 }
 
@@ -152,5 +159,47 @@ func TestLogoutAllIncrements(t *testing.T) {
 	}
 	if repo.incremented != 1 || repo.users[1].TokenVersion != 2 {
 		t.Errorf("应递增令牌版本: id=%d version=%d", repo.incremented, repo.users[1].TokenVersion)
+	}
+}
+
+func TestChangePasswordWritesAuditMetadata(t *testing.T) {
+	repo, svc := newAccountFixture(t)
+	actor := service.Actor{ID: 1, Name: "alice", Role: model.RoleUser, IP: "10.0.0.3", RequestID: "pwd-1", UserAgent: "ua-3"}
+	if _, err := svc.ChangePassword(context.Background(), 1, "secret123", "newsecret", actor); err != nil {
+		t.Fatalf("改密码失败: %v", err)
+	}
+	if len(repo.audits) != 1 {
+		t.Fatalf("应写 1 条改密审计，实际 %d", len(repo.audits))
+	}
+	got := repo.audits[0]
+	if got.Action != model.AuditUserPasswordChange || got.Result != model.AuditResultSuccess {
+		t.Fatalf("改密审计动作/结果不对: %+v", got)
+	}
+	if got.TargetType != model.AuditTargetUser || got.TargetID != 1 || got.TargetName != "alice" {
+		t.Errorf("改密审计目标不对: %+v", got)
+	}
+	if got.IP != actor.IP || got.RequestID != actor.RequestID || got.UserAgent != actor.UserAgent {
+		t.Errorf("改密审计请求元数据不对: %+v", got)
+	}
+}
+
+func TestLogoutAllWritesAudit(t *testing.T) {
+	repo, svc := newAccountFixture(t)
+	actor := service.Actor{ID: 1, Name: "alice", Role: model.RoleUser, IP: "10.0.0.4", RequestID: "logout-1", UserAgent: "ua-4"}
+	if err := svc.LogoutAll(context.Background(), 1, actor); err != nil {
+		t.Fatalf("退出所有设备失败: %v", err)
+	}
+	if len(repo.audits) != 1 {
+		t.Fatalf("应写 1 条退出审计，实际 %d", len(repo.audits))
+	}
+	got := repo.audits[0]
+	if got.Action != model.AuditAuthLogoutAll || got.Result != model.AuditResultSuccess {
+		t.Fatalf("退出审计动作/结果不对: %+v", got)
+	}
+	if got.TargetID != 1 || got.TargetName != "alice" {
+		t.Errorf("退出审计目标不对: %+v", got)
+	}
+	if got.RequestID != "logout-1" || got.UserAgent != "ua-4" {
+		t.Errorf("退出审计请求元数据不对: %+v", got)
 	}
 }
