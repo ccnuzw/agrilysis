@@ -29,7 +29,7 @@ func newFakeProviderRepo() *fakeProviderRepo {
 	return &fakeProviderRepo{items: map[uint64]*model.Provider{}}
 }
 
-func (f *fakeProviderRepo) Create(_ context.Context, p *model.Provider) error {
+func (f *fakeProviderRepo) Create(_ context.Context, p *model.Provider, _ *model.AuditLog) error {
 	for _, item := range f.items {
 		if item.Name == p.Name {
 			return model.ErrConflict
@@ -66,7 +66,7 @@ func (f *fakeProviderRepo) NextSortOrder(context.Context) (int, error) {
 	return maxOrder + 1, nil
 }
 
-func (f *fakeProviderRepo) Reorder(_ context.Context, ids []uint64) error {
+func (f *fakeProviderRepo) Reorder(_ context.Context, ids []uint64, _ *model.AuditLog) error {
 	for i, id := range ids {
 		item, ok := f.items[id]
 		if !ok {
@@ -85,7 +85,7 @@ func (f *fakeProviderRepo) GetByID(_ context.Context, id uint64) (*model.Provide
 	return item, nil
 }
 
-func (f *fakeProviderRepo) Update(_ context.Context, id uint64, fields map[string]any) error {
+func (f *fakeProviderRepo) Update(_ context.Context, id uint64, fields map[string]any, _ *model.AuditLog) error {
 	item, ok := f.items[id]
 	if !ok {
 		return model.ErrNotFound
@@ -108,7 +108,7 @@ func (f *fakeProviderRepo) Update(_ context.Context, id uint64, fields map[strin
 	return nil
 }
 
-func (f *fakeProviderRepo) Delete(_ context.Context, id uint64) error {
+func (f *fakeProviderRepo) Delete(_ context.Context, id uint64, _ *model.AuditLog) error {
 	delete(f.items, id)
 	return nil
 }
@@ -123,7 +123,7 @@ func newFakeModelRepo() *fakeModelRepo {
 	return &fakeModelRepo{items: map[uint64]*model.ProviderModel{}}
 }
 
-func (f *fakeModelRepo) Sync(_ context.Context, providerID uint64, models []model.ProviderModel, syncedAt time.Time) (model.SyncModelsResult, error) {
+func (f *fakeModelRepo) Sync(_ context.Context, providerID uint64, models []model.ProviderModel, syncedAt time.Time, _ *model.AuditLog) (model.SyncModelsResult, error) {
 	result := model.SyncModelsResult{SyncedAt: syncedAt}
 	existing := map[string]*model.ProviderModel{}
 	for _, item := range f.items {
@@ -216,7 +216,7 @@ func (f *fakeModelRepo) GetByProviderAndModelID(_ context.Context, providerID ui
 	return nil, model.ErrNotFound
 }
 
-func (f *fakeModelRepo) SetEnabled(_ context.Context, providerID, id uint64, enabled bool) error {
+func (f *fakeModelRepo) SetEnabled(_ context.Context, providerID, id uint64, enabled bool, _ *model.AuditLog) error {
 	item, ok := f.items[id]
 	if !ok || item.ProviderID != providerID {
 		return model.ErrNotFound

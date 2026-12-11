@@ -20,9 +20,19 @@ func NewModelProviderRepo(db *DB) *ModelProviderRepo {
 	return &ModelProviderRepo{db: db}
 }
 
-// Create 插入供应商配置；名称重复返回 ErrConflict。
-func (r *ModelProviderRepo) Create(ctx context.Context, p *model.Provider) error {
-	err := r.db.Gorm().WithContext(ctx).Create(p).Error
+// Create 插入供应商配置；名称重复返回 ErrConflict。audit 不为空时与创建同事务写入。
+func (r *ModelProviderRepo) Create(ctx context.Context, p *model.Provider, audit *model.AuditLog) error {
+	err := r.db.WithTx(ctx, func(tx *gorm.DB) error {
+		if err := tx.Create(p).Error; err != nil {
+			return err
+		}
+		if audit != nil {
+			audit.TargetType = model.AuditTargetProvider
+			audit.TargetID = p.ID
+			audit.TargetName = p.Name
+		}
+		return insertAuditTx(tx, audit)
+	})
 	if err == nil {
 		return nil
 	}
@@ -53,10 +63,10 @@ func (r *ModelProviderRepo) NextSortOrder(ctx context.Context) (int, error) {
 	return maxOrder + 1, nil
 }
 
-// Reorder 按传入顺序把 sort_order 写成 1..n。
+// Reorder 按传入顺序把 sort_order 写成 1..n。audit 不为空时与排序同事务写入。
 //
 // 在一个事务里逐条更新，任何一条失败都整体回滚，不留半套顺序。
-func (r *ModelProviderRepo) Reorder(ctx context.Context, ids []uint64) error {
+func (r *ModelProviderRepo) Reorder(ctx context.Context, ids []uint64, audit *model.AuditLog) error {
 	err := r.db.WithTx(ctx, func(tx *gorm.DB) error {
 		for i, id := range ids {
 			if err := tx.Model(&model.Provider{}).Where("id = ?", id).
@@ -64,7 +74,7 @@ func (r *ModelProviderRepo) Reorder(ctx context.Context, ids []uint64) error {
 				return err
 			}
 		}
-		return nil
+		return insertAuditTx(tx, audit)
 	})
 	if err != nil {
 		return fmt.Errorf("更新 模型供应商排序失败: %w", err)
@@ -85,10 +95,15 @@ func (r *ModelProviderRepo) GetByID(ctx context.Context, id uint64) (*model.Prov
 	return nil, fmt.Errorf("查询 模型供应商失败: %w", err)
 }
 
-// Update 按字段更新供应商配置；调用方保证 map 里只放需要修改的字段。
-func (r *ModelProviderRepo) Update(ctx context.Context, id uint64, fields map[string]any) error {
-	err := r.db.Gorm().WithContext(ctx).Model(&model.Provider{}).
-		Where("id = ?", id).Updates(fields).Error
+// Update 按字段更新供应商配置；调用方保证 map 里只放需要修改的字段。audit 不为空时与更新同事务写入。
+func (r *ModelProviderRepo) Update(ctx context.Context, id uint64, fields map[string]any, audit *model.AuditLog) error {
+	err := r.db.WithTx(ctx, func(tx *gorm.DB) error {
+		if err := tx.Model(&model.Provider{}).
+			Where("id = ?", id).Updates(fields).Error; err != nil {
+			return err
+		}
+		return insertAuditTx(tx, audit)
+	})
 	if err == nil {
 		return nil
 	}
@@ -98,9 +113,14 @@ func (r *ModelProviderRepo) Update(ctx context.Context, id uint64, fields map[st
 	return fmt.Errorf("更新 模型供应商失败: %w", err)
 }
 
-// Delete 删除供应商配置。
-func (r *ModelProviderRepo) Delete(ctx context.Context, id uint64) error {
-	err := r.db.Gorm().WithContext(ctx).Where("id = ?", id).Delete(&model.Provider{}).Error
+// Delete 删除供应商配置；audit 不为空时与删除同事务写入。
+func (r *ModelProviderRepo) Delete(ctx context.Context, id uint64, audit *model.AuditLog) error {
+	err := r.db.WithTx(ctx, func(tx *gorm.DB) error {
+		if err := tx.Where("id = ?", id).Delete(&model.Provider{}).Error; err != nil {
+			return err
+		}
+		return insertAuditTx(tx, audit)
+	})
 	if err != nil {
 		return fmt.Errorf("删除 模型供应商失败: %w", err)
 	}

@@ -43,7 +43,7 @@ func TestProviderModelSyncKeepsEnabledAndDeletesMissing(t *testing.T) {
 	models := repository.NewProviderModelRepo(repository.NewDB(db))
 
 	provider := &model.Provider{Name: "stub", Protocol: "openai", BaseURL: "https://example.com", Enabled: true}
-	if err := providers.Create(ctx, provider); err != nil {
+	if err := providers.Create(ctx, provider, nil); err != nil {
 		t.Fatalf("创建供应商失败: %v", err)
 	}
 
@@ -57,7 +57,7 @@ func TestProviderModelSyncKeepsEnabledAndDeletesMissing(t *testing.T) {
 		MetadataSource:   model.MetadataSourceBuiltin,
 		Metadata:         map[string]any{"id": "gpt-4o"},
 	}}
-	result, err := models.Sync(ctx, provider.ID, remote, time.Now())
+	result, err := models.Sync(ctx, provider.ID, remote, time.Now(), nil)
 	if err != nil {
 		t.Fatalf("同步失败: %v", err)
 	}
@@ -75,10 +75,10 @@ func TestProviderModelSyncKeepsEnabledAndDeletesMissing(t *testing.T) {
 		t.Errorf("JSONB 字段未正确落库: %+v", item)
 	}
 
-	if err := models.SetEnabled(ctx, provider.ID, item.ID, true); err != nil {
+	if err := models.SetEnabled(ctx, provider.ID, item.ID, true, nil); err != nil {
 		t.Fatalf("开放模型失败: %v", err)
 	}
-	result, err = models.Sync(ctx, provider.ID, remote, time.Now())
+	result, err = models.Sync(ctx, provider.ID, remote, time.Now(), nil)
 	if err != nil {
 		t.Fatalf("第二次同步失败: %v", err)
 	}
@@ -93,7 +93,7 @@ func TestProviderModelSyncKeepsEnabledAndDeletesMissing(t *testing.T) {
 		t.Error("同步不应重置已有模型的开关")
 	}
 
-	result, err = models.Sync(ctx, provider.ID, nil, time.Now())
+	result, err = models.Sync(ctx, provider.ID, nil, time.Now(), nil)
 	if err != nil {
 		t.Fatalf("第三次同步失败: %v", err)
 	}
@@ -110,7 +110,7 @@ func TestProviderModelListOptionsOnlyReturnsEnabled(t *testing.T) {
 	models := repository.NewProviderModelRepo(repository.NewDB(db))
 
 	provider := &model.Provider{Name: "stub", Protocol: "openai", BaseURL: "https://example.com", Enabled: true}
-	if err := providers.Create(ctx, provider); err != nil {
+	if err := providers.Create(ctx, provider, nil); err != nil {
 		t.Fatalf("创建供应商失败: %v", err)
 	}
 	item := &model.ProviderModel{
@@ -184,7 +184,7 @@ func TestModelProviderCreateKeepsDisabled(t *testing.T) {
 	providers := repository.NewModelProviderRepo(repository.NewDB(db))
 
 	provider := &model.Provider{Name: "disabled", Protocol: "openai", BaseURL: "https://example.com", Enabled: false}
-	if err := providers.Create(ctx, provider); err != nil {
+	if err := providers.Create(ctx, provider, nil); err != nil {
 		t.Fatalf("创建供应商失败: %v", err)
 	}
 	got, err := providers.GetByID(ctx, provider.ID)

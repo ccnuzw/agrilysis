@@ -3019,7 +3019,7 @@ func (s *AuditService) Export(ctx, actor Actor, filter Filter) (ExportResult, er
           <div class="drawer-section">
             <h3>对象与结果</h3>
             <dl class="kv">
-              <dt>对象</dt><dd>${esc(e.target_name || "—")} <span class="muted mono">(${esc(e.target_type)} #${e.target_id || "—"})</span></dd>
+              <dt>对象</dt><dd>${esc(e.target_name || "—")} <span class="muted mono">(${esc(e.target_type)} #${e.target_id || "—"})</span>${e.target_id && (e.target_type === "user" || e.target_type === "provider") ? `<button class="btn" data-link="${e.target_type === "user" ? "/admin/users/" : "/admin/models/"}${e.target_id}" style="height:22px;padding:0 6px;margin-left:4px;font-size:11px"><i data-lucide="arrow-up-right"></i>查看</button>` : ""}</dd>
               <dt>结果</dt><dd><span class="badge ${e.result === "success" ? "ok" : "fail"}">${e.result === "success" ? "成功" : `失败 · ${e.error_code}`}</span>${e.error_msg ? `<div class="muted" style="font-size: 11.5px; margin-top: 3px">${esc(e.error_msg)}</div>` : ""}</dd>
               <dt>严重级</dt><dd><span class="tag ${e.severity === "critical" ? "t-bad" : e.severity === "warning" ? "t-warn" : "t-mute"}">${esc(SEVERITY[e.severity]?.label || e.severity)}</span></dd>
             </dl>
@@ -3042,6 +3042,11 @@ func (s *AuditService) Export(ctx, actor Actor, filter Filter) (ExportResult, er
         $$("#drawerBody [data-copy]").forEach((btn) =>
           btn.addEventListener("click", () => {
             copyText(btn.dataset.copy || "");
+          }),
+        );
+        $$("#drawerBody [data-link]").forEach((btn) =>
+          btn.addEventListener("click", () => {
+            toast(`会跳转到 ${btn.dataset.link}（示意）`, "info");
           }),
         );
         syncFakeAddr(e.id);

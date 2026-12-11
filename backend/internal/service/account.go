@@ -91,12 +91,20 @@ func (s *AccountService) ChangePassword(ctx context.Context, userID uint64, oldP
 		return nil, fmt.Errorf("生成密码哈希失败: %w", err)
 	}
 	// 3. 更新哈希时清除首登改密标记并递增令牌版本；审计与更新同事务。
+	changeSpec, _ := model.AuditSpec(model.AuditUserPasswordChange)
 	audit := &model.UserAuditLog{
 		ActorID:        u.ID,
 		ActorName:      u.Username,
+		ActorRole:      u.Role,
+		Module:         changeSpec.Module,
+		Action:         model.AuditUserPasswordChange,
+		Severity:       changeSpec.Severity,
+		TargetType:     changeSpec.TargetType,
+		TargetID:       u.ID,
+		TargetName:     u.Username,
+		Result:         model.AuditResultSuccess,
 		TargetUserID:   u.ID,
 		TargetUsername: u.Username,
-		Action:         model.AuditUserPasswordChange,
 		Detail:         auditDetail(map[string]any{"self": true}),
 	}
 	if err := s.users.UpdatePassword(ctx, userID, string(hash), time.Now(), false, audit); err != nil {

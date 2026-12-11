@@ -141,10 +141,16 @@ func (s *AuthService) Register(ctx context.Context, username, email, password, n
 		Role:         model.RoleUser,
 		TokenVersion: 1,
 	}
+	registerSpec, _ := model.AuditSpec(model.AuditUserRegister)
 	audit := &model.UserAuditLog{
-		ActorName: name,
-		Action:    model.AuditUserRegister,
-		Detail:    auditDetail(map[string]any{"mode": mode, "status": status}),
+		ActorName:  name,
+		Module:     registerSpec.Module,
+		Action:     model.AuditUserRegister,
+		Severity:   registerSpec.Severity,
+		TargetType: registerSpec.TargetType,
+		TargetName: name,
+		Result:     model.AuditResultSuccess,
+		Detail:     auditDetail(map[string]any{"mode": mode, "status": status}),
 	}
 	if err := s.users.Create(ctx, u, audit, true); err != nil {
 		if errors.Is(err, model.ErrEmailTaken) {

@@ -409,3 +409,25 @@ func TestRegistrationSettingRequiresSuperAdmin(t *testing.T) {
 		t.Errorf("策略未更新: %s", settings.mode)
 	}
 }
+
+// TestUserAuditFillsRegistryFields 覆盖 Phase 1 的兼容填充：新字段必须写全。
+func TestUserAuditFillsRegistryFields(t *testing.T) {
+	repo := newFakeAdminRepo()
+	_, svc := newUserSvc(repo)
+	if _, err := svc.SetRole(context.Background(), superActor(), 3, model.RoleAdmin); err != nil {
+		t.Fatalf("改角色失败: %v", err)
+	}
+	if len(repo.audits) != 1 {
+		t.Fatalf("应写入 1 条审计，实际 %d", len(repo.audits))
+	}
+	got := repo.audits[0]
+	if got.Module != model.AuditModuleUser || got.Severity != model.AuditSeverityCritical {
+		t.Errorf("模块/严重级不对: %+v", got)
+	}
+	if got.TargetType != model.AuditTargetUser || got.TargetID != 3 || got.TargetName != "user" {
+		t.Errorf("目标字段不对: %+v", got)
+	}
+	if got.Result != model.AuditResultSuccess {
+		t.Errorf("结果应为 success，实际 %q", got.Result)
+	}
+}

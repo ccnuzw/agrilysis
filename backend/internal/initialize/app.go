@@ -132,7 +132,7 @@ func newUserServices(repoDB *repository.DB, cfg config.Auth, limiter service.Lim
 		Issuer:  cfg.Issuer,
 		Limiter: limiter,
 	}
-	auditRepo := repository.NewUserAuditRepo(repoDB)
+	auditRepo := repository.NewAuditRepo(repoDB)
 	settingRepo := repository.NewSystemSettingRepo(repoDB)
 	return service.NewAuthService(repo, settingRepo, opts),
 		service.NewAccountService(repo, opts),

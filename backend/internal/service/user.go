@@ -353,15 +353,34 @@ func (s *UserService) ListAudit(ctx context.Context, targetID uint64, page, size
 		if entry.Detail != "" {
 			_ = json.Unmarshal([]byte(entry.Detail), &detail)
 		}
+		targetID := entry.TargetID
+		if targetID == 0 {
+			targetID = entry.TargetUserID
+		}
+		targetName := entry.TargetName
+		if targetName == "" {
+			targetName = entry.TargetUsername
+		}
 		items = append(items, model.UserAuditView{
 			ID:             entry.ID,
 			ActorID:        entry.ActorID,
 			ActorName:      entry.ActorName,
-			TargetUserID:   entry.TargetUserID,
-			TargetUsername: entry.TargetUsername,
+			ActorRole:      entry.ActorRole,
+			TargetUserID:   targetID,
+			TargetUsername: targetName,
+			Module:         entry.Module,
 			Action:         entry.Action,
+			Severity:       entry.Severity,
+			TargetType:     entry.TargetType,
+			TargetID:       targetID,
+			TargetName:     targetName,
+			Result:         entry.Result,
+			ErrorCode:      entry.ErrorCode,
+			ErrorMsg:       entry.ErrorMsg,
 			Detail:         detail,
 			IP:             entry.IP,
+			UserAgent:      entry.UserAgent,
+			RequestID:      entry.RequestID,
 			CreatedAt:      entry.CreatedAt,
 		})
 	}
@@ -392,6 +411,7 @@ func (s *UserService) SetRegistrationMode(ctx context.Context, actor Actor, mode
 		"from": current,
 		"to":   mode,
 	})
+	audit.TargetName = "注册策略"
 	return s.settings.SetRegistrationMode(ctx, mode, actor.ID, audit)
 }
 
@@ -412,16 +432,26 @@ func (s *UserService) pendingTarget(ctx context.Context, actor Actor, targetID u
 
 // auditFor 组装审计记录；target 为空表示系统设置类动作。
 func (s *UserService) auditFor(actor Actor, target *model.User, action string, detail map[string]any) *model.UserAuditLog {
+	spec, _ := model.AuditSpec(action)
 	entry := &model.UserAuditLog{
-		ActorID:   actor.ID,
-		ActorName: actor.Name,
-		Action:    action,
-		Detail:    auditDetail(detail),
-		IP:        actor.IP,
+		ActorID:    actor.ID,
+		ActorName:  actor.Name,
+		ActorRole:  actor.Role,
+		Module:     spec.Module,
+		Action:     action,
+		Severity:   spec.Severity,
+		TargetType: spec.TargetType,
+		Result:     model.AuditResultSuccess,
+		Detail:     auditDetail(detail),
+		IP:         actor.IP,
 	}
 	if target != nil {
+		entry.TargetID = target.ID
+		entry.TargetName = target.Username
 		entry.TargetUserID = target.ID
 		entry.TargetUsername = target.Username
+	} else if spec.TargetType == model.AuditTargetSetting {
+		entry.TargetName = "系统设置"
 	}
 	return entry
 }

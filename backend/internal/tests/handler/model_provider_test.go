@@ -33,7 +33,7 @@ func newModelProviderRepo() *llmProviderRepo {
 	return &llmProviderRepo{items: map[uint64]*model.Provider{}}
 }
 
-func (r *llmProviderRepo) Create(_ context.Context, p *model.Provider) error {
+func (r *llmProviderRepo) Create(_ context.Context, p *model.Provider, _ *model.AuditLog) error {
 	r.nextID++
 	p.ID = r.nextID
 	r.items[p.ID] = p
@@ -64,7 +64,7 @@ func (r *llmProviderRepo) NextSortOrder(context.Context) (int, error) {
 	return maxOrder + 1, nil
 }
 
-func (r *llmProviderRepo) Reorder(_ context.Context, ids []uint64) error {
+func (r *llmProviderRepo) Reorder(_ context.Context, ids []uint64, _ *model.AuditLog) error {
 	for i, id := range ids {
 		item, ok := r.items[id]
 		if !ok {
@@ -83,7 +83,7 @@ func (r *llmProviderRepo) GetByID(_ context.Context, id uint64) (*model.Provider
 	return item, nil
 }
 
-func (r *llmProviderRepo) Update(_ context.Context, id uint64, fields map[string]any) error {
+func (r *llmProviderRepo) Update(_ context.Context, id uint64, fields map[string]any, _ *model.AuditLog) error {
 	item, ok := r.items[id]
 	if !ok {
 		return model.ErrNotFound
@@ -94,7 +94,7 @@ func (r *llmProviderRepo) Update(_ context.Context, id uint64, fields map[string
 	return nil
 }
 
-func (r *llmProviderRepo) Delete(_ context.Context, id uint64) error {
+func (r *llmProviderRepo) Delete(_ context.Context, id uint64, _ *model.AuditLog) error {
 	delete(r.items, id)
 	return nil
 }
@@ -109,7 +109,7 @@ func newProviderModelRepo() *providerModelRepo {
 	return &providerModelRepo{items: map[uint64]*model.ProviderModel{}}
 }
 
-func (r *providerModelRepo) Sync(_ context.Context, providerID uint64, models []model.ProviderModel, syncedAt time.Time) (model.SyncModelsResult, error) {
+func (r *providerModelRepo) Sync(_ context.Context, providerID uint64, models []model.ProviderModel, syncedAt time.Time, _ *model.AuditLog) (model.SyncModelsResult, error) {
 	result := model.SyncModelsResult{SyncedAt: syncedAt}
 	existing := map[string]*model.ProviderModel{}
 	for _, item := range r.items {
@@ -183,7 +183,7 @@ func (r *providerModelRepo) GetByProviderAndModelID(_ context.Context, providerI
 	return nil, model.ErrNotFound
 }
 
-func (r *providerModelRepo) SetEnabled(_ context.Context, providerID, id uint64, enabled bool) error {
+func (r *providerModelRepo) SetEnabled(_ context.Context, providerID, id uint64, enabled bool, _ *model.AuditLog) error {
 	item, ok := r.items[id]
 	if !ok || item.ProviderID != providerID {
 		return model.ErrNotFound

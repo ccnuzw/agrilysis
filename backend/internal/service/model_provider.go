@@ -17,25 +17,25 @@ import (
 // ModelProviderRepository 是 模型供应商配置的数据能力。
 type ModelProviderRepository interface {
 	// Create 插入配置，名称重复返回 model.ErrConflict。
-	Create(ctx context.Context, p *model.Provider) error
+	Create(ctx context.Context, p *model.Provider, audit *model.AuditLog) error
 	// List 返回全部配置。
 	List(ctx context.Context) ([]model.Provider, error)
 	// NextSortOrder 返回下一个展示顺序（当前最大值 + 1）。
 	NextSortOrder(ctx context.Context) (int, error)
 	// Reorder 按给定 ID 顺序重写展示顺序。
-	Reorder(ctx context.Context, ids []uint64) error
+	Reorder(ctx context.Context, ids []uint64, audit *model.AuditLog) error
 	// GetByID 按主键查询配置。
 	GetByID(ctx context.Context, id uint64) (*model.Provider, error)
 	// Update 按字段更新配置。
-	Update(ctx context.Context, id uint64, fields map[string]any) error
+	Update(ctx context.Context, id uint64, fields map[string]any, audit *model.AuditLog) error
 	// Delete 删除配置。
-	Delete(ctx context.Context, id uint64) error
+	Delete(ctx context.Context, id uint64, audit *model.AuditLog) error
 }
 
 // ProviderModelRepository 是模型目录的数据能力。
 type ProviderModelRepository interface {
 	// Sync 用远端模型列表对齐本地模型，保留已有模型的 enabled。
-	Sync(ctx context.Context, providerID uint64, models []model.ProviderModel, syncedAt time.Time) (model.SyncModelsResult, error)
+	Sync(ctx context.Context, providerID uint64, models []model.ProviderModel, syncedAt time.Time, audit *model.AuditLog) (model.SyncModelsResult, error)
 	// List 按条件分页查询模型。
 	List(ctx context.Context, providerID uint64, filter model.ProviderModelListFilter) ([]model.ProviderModel, int64, error)
 	// GetByID 按供应商与主键查询模型。
@@ -43,7 +43,7 @@ type ProviderModelRepository interface {
 	// GetByProviderAndModelID 按供应商与模型 ID 查询模型。
 	GetByProviderAndModelID(ctx context.Context, providerID uint64, modelID string) (*model.ProviderModel, error)
 	// SetEnabled 修改单个模型的开放状态。
-	SetEnabled(ctx context.Context, providerID, id uint64, enabled bool) error
+	SetEnabled(ctx context.Context, providerID, id uint64, enabled bool, audit *model.AuditLog) error
 	// CountByProvider 返回模型总数与已开放数。
 	CountByProvider(ctx context.Context, providerID uint64) (int64, int64, error)
 	// ListOptions 返回某分类下用户可选的模型。
@@ -140,7 +140,7 @@ func (s *ModelProviderService) Create(ctx context.Context, req model.CreateModel
 		return nil, errcode.ErrInternal.WithCause(err)
 	}
 	p.APIKeyEncrypted = encrypted
-	if err := s.providers.Create(ctx, p); err != nil {
+	if err := s.providers.Create(ctx, p, nil); err != nil {
 		if errors.Is(err, model.ErrConflict) {
 			return nil, errcode.ErrConflict.WithMsg("供应商名称已存在")
 		}
@@ -168,7 +168,7 @@ func (s *ModelProviderService) Update(ctx context.Context, id uint64, req model.
 		fields["api_key_encrypted"] = encrypted
 	}
 	if len(fields) > 0 {
-		if err := s.providers.Update(ctx, id, fields); err != nil {
+		if err := s.providers.Update(ctx, id, fields, nil); err != nil {
 			if errors.Is(err, model.ErrConflict) {
 				return nil, errcode.ErrConflict.WithMsg("供应商名称已存在")
 			}
@@ -212,7 +212,7 @@ func (s *ModelProviderService) Delete(ctx context.Context, id uint64) error {
 	if _, err := s.providers.GetByID(ctx, id); err != nil {
 		return providerErr(err)
 	}
-	return s.providers.Delete(ctx, id)
+	return s.providers.Delete(ctx, id, nil)
 }
 
 // Reorder 按给定顺序重排供应商展示顺序。
@@ -246,7 +246,7 @@ func (s *ModelProviderService) Reorder(ctx context.Context, ids []uint64) error 
 		}
 	}
 	// 3. 落库：按请求顺序写 1..n。
-	return s.providers.Reorder(ctx, ids)
+	return s.providers.Reorder(ctx, ids, nil)
 }
 
 // SyncModels 拉取供应商模型并严格对齐本地目录。
@@ -277,7 +277,7 @@ func (s *ModelProviderService) SyncModels(ctx context.Context, id uint64) (*mode
 		}
 		remote = append(remote, item)
 	}
-	result, err := s.models.Sync(ctx, id, remote, time.Now())
+	result, err := s.models.Sync(ctx, id, remote, time.Now(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -316,7 +316,7 @@ func (s *ModelProviderService) SetModelEnabled(ctx context.Context, providerID, 
 		}
 		return nil, err
 	}
-	if err := s.models.SetEnabled(ctx, providerID, modelRowID, enabled); err != nil {
+	if err := s.models.SetEnabled(ctx, providerID, modelRowID, enabled, nil); err != nil {
 		if errors.Is(err, model.ErrNotFound) {
 			return nil, errcode.ErrProviderModelUnavailable
 		}

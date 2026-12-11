@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -25,7 +26,7 @@ func NewProviderModelRepo(db *DB) *ProviderModelRepo {
 //
 // 已存在模型保留 enabled；新模型一律 enabled=false，必须由管理员显式开放。
 // 整个操作在一个事务内完成，并同步刷新供应商的 last_synced_at。
-func (r *ProviderModelRepo) Sync(ctx context.Context, providerID uint64, models []model.ProviderModel, syncedAt time.Time) (model.SyncModelsResult, error) {
+func (r *ProviderModelRepo) Sync(ctx context.Context, providerID uint64, models []model.ProviderModel, syncedAt time.Time, audit *model.AuditLog) (model.SyncModelsResult, error) {
 	result := model.SyncModelsResult{}
 	err := r.db.WithTx(ctx, func(tx *gorm.DB) error {
 		byModelID, err := loadModelIndex(tx.WithContext(ctx), providerID)
@@ -43,7 +44,19 @@ func (r *ProviderModelRepo) Sync(ctx context.Context, providerID uint64, models 
 			return err
 		}
 		result.Deleted = int(deleted)
-		return touchProviderSyncedAt(tx.WithContext(ctx), providerID, syncedAt)
+		if err := touchProviderSyncedAt(tx.WithContext(ctx), providerID, syncedAt); err != nil {
+			return err
+		}
+		if audit != nil {
+			audit.TargetType = model.AuditTargetProvider
+			audit.TargetID = providerID
+			if raw, err := json.Marshal(map[string]any{
+				"added": result.Added, "updated": result.Updated, "deleted": result.Deleted,
+			}); err == nil {
+				audit.Detail = string(raw)
+			}
+		}
+		return insertAuditTx(tx, audit)
 	})
 	if err != nil {
 		return model.SyncModelsResult{}, err
@@ -197,15 +210,25 @@ func (r *ProviderModelRepo) GetByProviderAndModelID(ctx context.Context, provide
 	return nil, fmt.Errorf("查询模型失败: %w", err)
 }
 
-// SetEnabled 修改单个模型的开放状态。
-func (r *ProviderModelRepo) SetEnabled(ctx context.Context, providerID, id uint64, enabled bool) error {
-	res := r.db.Gorm().WithContext(ctx).Model(&model.ProviderModel{}).
-		Where("provider_id = ? AND id = ?", providerID, id).Update("enabled", enabled)
-	if res.Error != nil {
-		return fmt.Errorf("更新模型状态失败: %w", res.Error)
-	}
-	if res.RowsAffected == 0 {
-		return model.ErrNotFound
+// SetEnabled 修改单个模型的开放状态；audit 不为空时与更新同事务写入。
+func (r *ProviderModelRepo) SetEnabled(ctx context.Context, providerID, id uint64, enabled bool, audit *model.AuditLog) error {
+	err := r.db.WithTx(ctx, func(tx *gorm.DB) error {
+		res := tx.Model(&model.ProviderModel{}).
+			Where("provider_id = ? AND id = ?", providerID, id).Update("enabled", enabled)
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected == 0 {
+			return model.ErrNotFound
+		}
+		if audit != nil {
+			audit.TargetType = model.AuditTargetModel
+			audit.TargetID = id
+		}
+		return insertAuditTx(tx, audit)
+	})
+	if err != nil {
+		return fmt.Errorf("更新模型状态失败: %w", err)
 	}
 	return nil
 }
