@@ -6,6 +6,9 @@ import { clearToken, getToken } from "@/utils/auth-token";
 
 export { ApiError, NETWORK_ERROR_CODE, toApiError, type Envelope } from "@/utils/api-error";
 
+/** 后端 API 的统一前缀。 */
+const API_BASE_URL = "/api/v1";
+
 /** 令牌失效 / 未登录的业务码，与后端 errcode.ErrUnauthorized 对应。 */
 export const UNAUTHORIZED_CODE = 10002;
 
@@ -37,9 +40,11 @@ function handleUnauthorized(error: ApiError): void {
  *
  * 约定：业务代码只通过 src/api/ 里的函数发请求，不直接 import axios。
  * 所有失败都会走全局提示；调用方只有在「失败后要做额外逻辑」时才 catch。
+ *
+ * 超时固定 15s：常规读写要快速失败，别让一个卡住的请求拖住页面。
  */
 export const http = axios.create({
-  baseURL: "/api/v1",
+  baseURL: API_BASE_URL,
   timeout: 15000,
   headers: { "Content-Type": "application/json" },
 });
