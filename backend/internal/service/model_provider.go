@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/url"
 	"strings"
 	"time"
@@ -78,6 +79,48 @@ func NewModelProviderService(providers ModelProviderRepository, models ProviderM
 		key:        encryptionKey,
 		recognizer: NewModelRecognizer(catalog),
 	}
+}
+
+// UpgradeAPIKeyEncryption 把历史 auth.secret 加密的供应商 API Key 升级为当前数据加密密钥。
+//
+// 先完整校验所有非空密文：能被当前密钥解开则跳过；否则必须能被历史密钥解开。
+// 只有全部通过后才开始写库，避免遇到未知或损坏密文时先迁移一半数据。
+func (s *ModelProviderService) UpgradeAPIKeyEncryption(ctx context.Context, legacyKey []byte) error {
+	items, err := s.providers.List(ctx)
+	if err != nil {
+		return fmt.Errorf("读取供应商密钥失败: %w", err)
+	}
+
+	type pendingUpgrade struct {
+		id         uint64
+		ciphertext string
+	}
+	pending := make([]pendingUpgrade, 0)
+	for i := range items {
+		ciphertext := items[i].APIKeyEncrypted
+		if ciphertext == "" {
+			continue
+		}
+		if _, err := secret.Decrypt(s.key, ciphertext); err == nil {
+			continue
+		}
+		plain, err := secret.Decrypt(legacyKey, ciphertext)
+		if err != nil {
+			return fmt.Errorf("供应商 %d 的 API Key 无法用当前或历史密钥解密: %w", items[i].ID, err)
+		}
+		upgraded, err := secret.Encrypt(s.key, plain)
+		if err != nil {
+			return fmt.Errorf("重新加密供应商 %d 的 API Key 失败: %w", items[i].ID, err)
+		}
+		pending = append(pending, pendingUpgrade{id: items[i].ID, ciphertext: upgraded})
+	}
+
+	for _, item := range pending {
+		if err := s.providers.Update(ctx, item.id, map[string]any{"api_key_encrypted": item.ciphertext}, nil); err != nil {
+			return fmt.Errorf("升级供应商 %d 的 API Key 密文失败: %w", item.id, err)
+		}
+	}
+	return nil
 }
 
 // ProviderModelListResult 是模型分页结果。

@@ -60,7 +60,7 @@ rand_hex() {
 }
 
 read_env() {
-  grep -E "^$1=" .env | head -1 | cut -d= -f2-
+  awk -v prefix="$1=" 'index($0, prefix) == 1 { print substr($0, length(prefix) + 1); exit }' .env
 }
 
 # 改 .env 里某一项：先写临时文件再整体替换，避免写一半把 .env 写坏
@@ -75,6 +75,7 @@ set_env() {
   cat "$tmp" > .env
   rm -f "$tmp"
 }
+
 
 TAG="$(cat VERSION 2>/dev/null || echo dev)"
 
@@ -91,13 +92,16 @@ POSTGRES_DB=agrilysis
 WEB_PORT=${PORT:-8080}
 AUTH_SECRET=$(rand_hex)
 AUTH_ACCESS_TTL=24h
+ENCRYPTION_KEY=$(rand_hex)
 IMAGE_TAG=${TAG}
 APP_DATABASE_ALLOW_NEWER_SCHEMA=false
 EOF
   )
 fi
 
-# set -e 下不能写 `[ -n "$PORT" ] && ...`：条件不成立时整条命令返回非零会直接退出。
+if [ -f .env ] && [ -z "$(read_env ENCRYPTION_KEY)" ]; then
+  die "已有 .env 缺少 ENCRYPTION_KEY：若从旧版本升级，请使用 scripts/update.sh；首次部署请补充独立随机 ENCRYPTION_KEY"
+fi
 if [ -n "$PORT" ]; then
   set_env WEB_PORT "$PORT"
 fi

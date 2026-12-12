@@ -373,6 +373,60 @@ func TestModelProviderCreateEncryptsKey(t *testing.T) {
 	}
 }
 
+// TestModelProviderUpgradeLegacyAPIKeyEncryption 校验历史 auth.secret 密文会被升级为当前数据密钥密文。
+func TestModelProviderUpgradeLegacyAPIKeyEncryption(t *testing.T) {
+	providers := newFakeProviderRepo()
+	models := newFakeModelRepo()
+	prefs := newFakePrefRepo()
+	currentKey := secret.DeriveKey("current-encryption-key-0123456789abcdef")
+	legacyKey := secret.DeriveKey("legacy-auth-secret-0123456789abcdef")
+	legacyCipher, err := secret.Encrypt(legacyKey, "sk-legacy")
+	if err != nil {
+		t.Fatalf("构造历史密文失败: %v", err)
+	}
+	providers.items[1] = &model.Provider{
+		BaseModel: model.BaseModel{ID: 1}, Name: "legacy", Protocol: "openai", BaseURL: "https://api.example.com/v1",
+		APIKeyEncrypted: legacyCipher, Enabled: true,
+	}
+
+	svc := service.NewModelProviderService(providers, models, prefs, currentKey, nil)
+	if err := svc.UpgradeAPIKeyEncryption(context.Background(), legacyKey); err != nil {
+		t.Fatalf("升级历史密文失败: %v", err)
+	}
+	upgraded := providers.items[1].APIKeyEncrypted
+	if upgraded == legacyCipher {
+		t.Fatal("历史密文应被新数据密钥重新加密")
+	}
+	plain, err := secret.Decrypt(currentKey, upgraded)
+	if err != nil || plain != "sk-legacy" {
+		t.Fatalf("升级后密文无法用当前密钥解开: plain=%q err=%v", plain, err)
+	}
+}
+
+// TestModelProviderUpgradeAPIKeyEncryptionRejectsUnknownCipher 校验不可由当前或历史密钥解开的密文会阻止升级。
+func TestModelProviderUpgradeAPIKeyEncryptionRejectsUnknownCipher(t *testing.T) {
+	providers := newFakeProviderRepo()
+	currentKey := secret.DeriveKey("current-encryption-key-0123456789abcdef")
+	legacyKey := secret.DeriveKey("legacy-auth-secret-0123456789abcdef")
+	unknownCipher, err := secret.Encrypt(secret.DeriveKey("unknown-key-0123456789abcdef012345"), "sk-unknown")
+	if err != nil {
+		t.Fatalf("构造未知密文失败: %v", err)
+	}
+	providers.items[7] = &model.Provider{
+		BaseModel: model.BaseModel{ID: 7}, Name: "broken", Protocol: "openai", BaseURL: "https://api.example.com/v1",
+		APIKeyEncrypted: unknownCipher, Enabled: true,
+	}
+
+	svc := service.NewModelProviderService(providers, newFakeModelRepo(), newFakePrefRepo(), currentKey, nil)
+	err = svc.UpgradeAPIKeyEncryption(context.Background(), legacyKey)
+	if err == nil {
+		t.Fatal("无法识别的历史密文必须拒绝升级，避免静默丢失 API Key")
+	}
+	if providers.items[7].APIKeyEncrypted != unknownCipher {
+		t.Fatal("升级失败时不得覆盖原密文")
+	}
+}
+
 // TestModelProviderExposesMaskedKey 校验新增、详情与列表都只回脱敏密钥，明文不出接口。
 func TestModelProviderExposesMaskedKey(t *testing.T) {
 	svc := newModelProviderService(newFakeProviderRepo(), newFakeModelRepo(), newFakePrefRepo())

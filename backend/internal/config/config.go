@@ -18,6 +18,7 @@ type Config struct {
 	Database Database `mapstructure:"database"`
 	Redis    Redis    `mapstructure:"redis"`
 	Auth     Auth     `mapstructure:"auth"`
+	Security Security `mapstructure:"security"`
 	Log      Log      `mapstructure:"log"`
 }
 
@@ -85,6 +86,17 @@ type Auth struct {
 	Issuer string `mapstructure:"issuer"`
 	// RateLimit 控制登录/注册限流。
 	RateLimit RateLimit `mapstructure:"rate_limit"`
+}
+
+// Security 是敏感数据加密配置。
+//
+// 加密主密钥与 auth.secret（JWT 签名）刻意分离：轮换令牌密钥不能波及已落库的密文，
+// 否则历史模型供应商 APIKey 会全部解不开。
+type Security struct {
+	// EncryptionKey 是加密落库敏感字段（如供应商 APIKey）的主密钥，至少 32 字节。
+	// 非 debug 环境必须由环境变量 APP_SECURITY_ENCRYPTION_KEY 注入。
+	// 轮换它会解不开历史密文；当前没有多版本密钥环，换钥后需重新填写供应商 API Key。
+	EncryptionKey string `mapstructure:"encryption_key"`
 }
 
 // Log 是日志配置。
@@ -168,6 +180,8 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("auth.rate_limit.window", "5m")
 	v.SetDefault("auth.rate_limit.max_attempts", 10)
 	v.SetDefault("auth.rate_limit.block_duration", "15m")
+	// 同 auth.secret：必须给默认空串，否则该键不进 AllKeys，APP_SECURITY_ENCRYPTION_KEY 会被静默忽略。
+	v.SetDefault("security.encryption_key", "")
 	v.SetDefault("log.level", "info")
 	v.SetDefault("log.format", "json")
 }

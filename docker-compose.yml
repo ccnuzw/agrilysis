@@ -66,6 +66,9 @@ services:
       APP_REDIS_ADDR: redis:6379
       # 令牌签名密钥，至少 32 字节；首次部署由 scripts/deploy.sh 自动生成
       APP_AUTH_SECRET: ${AUTH_SECRET:?AUTH_SECRET 必须在 .env 里设置（至少 32 字节）}
+      # 落库敏感字段（供应商 API Key）的加密主密钥，至少 32 字节；与 AUTH_SECRET 分离
+      # 应用在 release 模式启动时校验非空与长度；留空也要允许 compose 读取已有部署现场。
+      APP_SECURITY_ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
       APP_AUTH_ACCESS_TTL: ${AUTH_ACCESS_TTL:-24h}
       APP_LOG_LEVEL: info
       APP_LOG_FORMAT: json
