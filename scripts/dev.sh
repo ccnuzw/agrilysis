@@ -11,6 +11,7 @@
 #   APP_DATABASE_DSN=...   覆盖默认 dev DSN
 #   DEV_PG_USER / DEV_PG_PASSWORD / DEV_PG_DB  默认 postgres / postgres / agrilysis
 #   DEV_WATCH=1  DEV_WATCH_INTERVAL=1   后端自动重载开关与轮询间隔（秒）
+#   DEV_DISABLE_SYSTEM_PROXY=1          不读取 macOS 系统 HTTP 代理（默认自动读取）
 #
 # 说明：
 # - 数据库结构由 migrations/ 决定，启动时自动执行未跑过的迁移（APP_DATABASE_AUTO_MIGRATE=true）。
@@ -170,9 +171,30 @@ cleanup() {
   exit "$code"
 }
 
+# macOS 的系统代理（Clash / Surge 等）只对浏览器与 curl 生效；Go 的 http.Client
+# 只认 HTTPS_PROXY/HTTP_PROXY。不导出时，后端调用模型供应商会直连被代理接管的
+# fake-ip（198.18.0.0/15）并 TLS 重置，表现为「模型供应商暂时不可用」。
+detect_system_proxy() {
+  if [ "${DEV_DISABLE_SYSTEM_PROXY:-0}" = "1" ] || [ -n "${HTTPS_PROXY:-}" ]; then
+    return 0
+  fi
+  command -v scutil >/dev/null 2>&1 || return 0
+  local enabled host port
+  enabled="$(scutil --proxy 2>/dev/null | awk '/^ *HTTPSEnable[[:space:]]*:/ {print $3}')"
+  host="$(scutil --proxy 2>/dev/null | awk '/^ *HTTPSProxy[[:space:]]*:/ {print $3}')"
+  port="$(scutil --proxy 2>/dev/null | awk '/^ *HTTPSPort[[:space:]]*:/ {print $3}')"
+  if [ "$enabled" = "1" ] && [ -n "$host" ] && [ -n "$port" ]; then
+    export HTTPS_PROXY="http://${host}:${port}"
+    export HTTP_PROXY="http://${host}:${port}"
+    export NO_PROXY="${NO_PROXY:-localhost,127.0.0.1,::1}"
+    log "▶ 后端使用系统 HTTP 代理 ${host}:${port}（DEV_DISABLE_SYSTEM_PROXY=1 可关闭）"
+  fi
+}
+
 start() {
   ensure_tools
   ensure_deps
+  detect_system_proxy
   trap cleanup EXIT INT TERM
   port_busy "${DEV_WEB_PORT}" && fail "端口 ${DEV_WEB_PORT} 已被占用；用 DEV_WEB_PORT=5174 bash scripts/dev.sh"
 
