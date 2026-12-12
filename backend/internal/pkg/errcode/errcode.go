@@ -143,3 +143,21 @@ var (
 	// ErrProviderModelNotSelected 表示用户尚未选择模型。
 	ErrProviderModelNotSelected = New(30010, "尚未选择模型", http.StatusConflict)
 )
+
+// 农产品决策错误码（3xxxx，接在供应商段之后另起 310xx）。已发布的数值不改（A9）。
+var (
+	// ErrAgriInvalidInput 表示入参不合法（缺字段、枚举越界、单位不一致等）。
+	ErrAgriInvalidInput = New(31001, "参数不合法", http.StatusBadRequest)
+	// ErrAgriDataInsufficient 表示计算指标所需的观测数据不足。
+	ErrAgriDataInsufficient = New(31002, "数据不足，无法计算指标", http.StatusUnprocessableEntity)
+	// ErrAgriIndicatorNotFound 表示指标不存在。
+	ErrAgriIndicatorNotFound = New(31003, "指标不存在", http.StatusNotFound)
+	// ErrAgriViewNotFound 表示观点不存在。
+	ErrAgriViewNotFound = New(31004, "观点不存在", http.StatusNotFound)
+	// ErrAgriDecisionNotFound 表示决策不存在。
+	ErrAgriDecisionNotFound = New(31005, "决策不存在", http.StatusNotFound)
+	// ErrAgriClaimInvalid 表示观点缺少必备要素（依据 / 置信度 / 失效条件）。
+	ErrAgriClaimInvalid = New(31006, "观点缺少必备要素", http.StatusUnprocessableEntity)
+	// ErrAgriDecisionViewMissing 表示决策关联的观点无效或不存在。
+	ErrAgriDecisionViewMissing = New(31007, "决策必须关联至少一个有效观点", http.StatusUnprocessableEntity)
+)

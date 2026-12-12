@@ -28,6 +28,7 @@ import { useAuthStore } from "@/stores/auth";
 /** 一级导航。新增页面时在这里加一项，侧栏与顶栏标题自动跟上。 */
 const NAV = [
   { to: "/", label: "概览", icon: LayoutDashboardIcon },
+  { to: "/decision", label: "决策工作台", icon: ActivityIcon },
   { to: "/design", label: "设计系统", icon: PaletteIcon },
   { to: "/status", label: "运行状态", icon: ActivityIcon },
   { to: "/profile", label: "账号", icon: UserRoundIcon },

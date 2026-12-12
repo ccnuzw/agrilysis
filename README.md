@@ -2,19 +2,19 @@
 
 > 农产品分析超级智能体。
 > 英文全称：**Super Intelligent Analyzer for Agricultural Products**。
-> 当前状态：**底座 + 账号与权限 + 模型供应商管理已就绪，农产品分析业务尚未开始**。
-> 目标架构见 [docs/design/目标架构](docs/design/目标架构/目标架构.md)，本轮设计见 [用户与登录](docs/design/用户与登录/用户与登录.md) 与 [模型供应商](docs/design/模型供应商/模型供应商.md)。
+> 当前状态：**底座 + 账号与权限 + 模型供应商管理已就绪；首条业务垂直切片（玉米区域价差 → 采购决策，含一页纸回溯）已跑通**。
+> 产品宪法与总体设计见 [产品宪法与总体设计](docs/design/产品宪法与总体设计/产品宪法与总体设计.md)（历史目标架构 [已取代](docs/design/目标架构/目标架构.md)），本轮设计见 [用户与登录](docs/design/用户与登录/用户与登录.md) 与 [模型供应商](docs/design/模型供应商/模型供应商.md)。
 
 本仓以 yumi 全栈底座为起点复制而来，不带旧项目的 Git 历史、归档与运行时数据。
 保留的是分层骨架、鉴权、迁移器、设计系统、规范与检查链；本轮补上角色与后台用户管理、
-模型供应商（OpenAI / Anthropic 协议）与管理界面；农产品分析业务尚未接入。
+模型供应商（OpenAI / Anthropic 协议）与管理界面；农产品首条垂直切片（观测 → 区域价差 → 观点 → 采购决策 → 一页纸）已接入。
 
 ## 现在有什么
 
 | 部分 | 内容 |
 | --- | --- |
-| 后端 | Go + Gin 分层骨架；GORM + PostgreSQL + Redis；自研 HS256 JWT + bcrypt；角色（超管/管理员/用户）、令牌吊销、登录限流；模型供应商（OpenAI / Anthropic 协议，含 tool calling）；`/health` 存活、`/ready` 真探活 |
-| 前端 | React 19 + Vite + Tailwind 4 + shadcn/ui + Motion；三层 token、清透胶囊外壳、登录/注册/个人页、用户管理、模型供应商与模型管理 |
+| 后端 | Go + Gin 分层骨架；GORM + PostgreSQL + Redis；自研 HS256 JWT + bcrypt；角色（超管/管理员/用户）、令牌吊销、登录限流；模型供应商（OpenAI / Anthropic 协议，含 tool calling）；农产品决策切片（双时间观测、区域价差指标、观点/决策与一页纸）；`/health` 存活、`/ready` 真探活 |
+| 前端 | React 19 + Vite + Tailwind 4 + shadcn/ui + Motion；三层 token、清透胶囊外壳、登录/注册/个人页、用户管理、模型供应商与模型管理、决策工作台 |
 | 数据 | 自研迁移器（内嵌 SQL、advisory lock、checksum 防改） |
 | 部署 | Docker Compose（pg/redis/backend/web）+ 部署/升级/备份/回退脚本 |
 | 规范 | [docs/standards](docs/standards/README.md)：七篇，规则编号 A / E / R / U / T / G / V |
@@ -69,7 +69,7 @@ bash scripts/install-hooks.sh  # 装一次 git hook
 | 内容 | 文档 |
 | --- | --- |
 | 给编码助手的入口与优先级 | [AGENTS.md](AGENTS.md) |
-| 目标架构与边界 | [docs/design/目标架构](docs/design/目标架构/目标架构.md) |
+| 产品宪法与总体设计（架构基线） | [产品宪法与总体设计](docs/design/产品宪法与总体设计/产品宪法与总体设计.md) |
 | 环境、目录、常见任务 | [docs/development.md](docs/development.md) |
 | 部署、升级、备份与回退 | [docs/deployment.md](docs/deployment.md) |
 | 代码规范 | [docs/standards/](docs/standards/README.md) |

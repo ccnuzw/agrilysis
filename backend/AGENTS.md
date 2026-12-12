@@ -40,6 +40,35 @@ backend/
 
 请求链路：`router → middleware → handler → service → repository / cache → PostgreSQL / Redis`
 
+## 业务域分包与领域依赖（写第一张业务表前必读）
+
+业务未开始时按技术层平铺（`service/ handler/ repository/ model/`）很清爽；业务域一旦落地就会腐化。
+写第一张业务表前先对齐以下约定：
+
+- **按域在每一层建同名子包**：`internal/{model,repository,service,handler}/<域>/`。域内的表、接口、逻辑都进对应子包，不再散落顶层。已有层规则（`depguard` 的 `service` / `handler` / `model`）对子包自动生效，无需复制。
+- **首条切片暂留层根**：`agri_*` 是验证闭环的最小切片，代码仍在 `model/repository/service/handler` 顶层；新增业务域不得再往这四层平铺。拆分 agri 时按 `marketstore`（观测）/ `analytics`（指标）/ `judgment`（观点）/ `decision`（决策）迁入子包。
+- **事实共享、判断归属用户**：观测与指标是可复用的组织事实，跨用户共享；观点与决策是用户数据，查询与引用一律带 `created_by`（A7 的用户数据规则）。新增判断类表必须同时落 `created_by` 并在仓储层过滤。
+- **域间单向依赖**：事实链 `Reference → Ingestion → MarketStore → Analytics → Judgment → Decision → Book&Risk / Delivery` 只允许上游被下游 import，反向禁止。`.golangci.yml` 的 `domain-*` 规则已按 `MarketStore` / `Analytics` 预置，对应子包出现后自动生效；新增域时在同一提交里补对应边，跨域 import 由 `make lint` 拦截。
+- **跨域取数走接口**：下游要用上游能力，在消费方 service 包声明接口、在 `initialize/app.go` 注入实现（A2 / A4），不 import 上游实现包。
+- **Copilot / LLM 工具层独立在 `internal/copilot/`**：只能经受控工具契约取数。`depguard` 的 `llm-tool-no-storage` 禁止它 import `repository` / `cache` / `gorm.io/gorm` / `database/sql`（宪法红线⑤）。
+
+### 双时间 / as-of 查询的 SQL 边界（P0-3）
+
+双时间（`business_time` + `knowledge_time`）的 `as-of` 查询、修正覆盖、窗口聚合在 ORM 里表达力差且易出性能坑。约定：
+
+- **`MarketStore` / `Analytics` 的复杂只读查询允许用参数化原生 SQL**（`DISTINCT ON`、CTE、窗口函数），不必强行套 GORM；简单 CRUD 仍走 GORM。
+- **原生 SQL 必须参数化**：只用占位符（`$1` / `?`），禁止把用户输入拼进 SQL 字符串；由 review 与 SQL 守卫把关。
+- **`as-of` 查询必须有复合索引支撑**：首张 `observations` 迁移就要建 `(series_key, business_time, knowledge_time)` 复合索引（按查询形态可再补），避免全表扫描。
+- 原生 SQL 的结果仍由 `repository` 层返回，不把 `*sql.Rows` 泄漏到 service。
+
+### 宪法红线门禁（P1-5）
+
+宪法第 5 节的八条不变量逐步落成可机检项，已落地的高危三条：
+
+1. **LLM 工具层不直连存储 / 裸 SQL** — `depguard` 的 `llm-tool-no-storage`（红线⑤）。
+2. **观点三要素强制非空** — `View` 落库前必须调用 `internal/pkg/claim` 的 `Validate`，校验 `grounding`、`confidence`、`invalidation_condition` 齐备，缺一即拒收（红线⑥）；`grounding` 还必须通过 `indicator:<id>` / `observation:<id>` 格式与存在性校验，拒绝回溯不到事实的假依据。决策通过 `linked_view_ids` 关联已校验的观点，不重复三要素。
+3. **金标准评测入口** — `scripts/check.sh` 已预留 `backend/internal/tests/eval` 评测入口，接入金标准集后自动纳入提交前检查（红线⑦）。
+
 ## 硬性规则
 
 违反任意一条都视为改动未完成。

@@ -46,6 +46,7 @@ if [ "$LIST_GUARDS" -eq 1 ]; then
   色值守卫（V1）   web/src 里除 index.css 外不出现色值字面量
   动效守卫（V7）   动效参数引用 lib/motion 常量，不写数字字面量
   技能锁（G11）     .claude/skills 目录内全部文件与 skills-lock.json 一致
+  金标准评测（红线⑦） 接入 backend/internal/tests/eval 后自动跑；未接入则跳过并提示
 EOF
   exit 0
 fi
@@ -229,6 +230,16 @@ guard_migrations() {
   return 1
 }
 
+# 红线⑦：金标准评测集入口。接入 backend/internal/tests/eval 后自动纳入提交前检查，
+# 未接入时跳过并提示（不伪装成「检查过」）。
+guard_golden_eval() {
+  if [ ! -d "$ROOT/backend/internal/tests/eval" ]; then
+    echo "提示：尚无金标准评测集（backend/internal/tests/eval），评测门禁暂未启用（红线⑦）。"
+    return 0
+  fi
+  (cd "$ROOT/backend" && go test ./internal/tests/eval/...)
+}
+
 for t in "${TARGETS[@]}"; do
   case "$t" in
     skills)
@@ -238,6 +249,7 @@ for t in "${TARGETS[@]}"; do
       guard "响应守卫（A6）" guard_response
       guard "print 守卫（E9）" guard_print
       guard "迁移只增（G7）" guard_migrations
+      guard "金标准评测（红线⑦）" guard_golden_eval
       if [ "$FIX" -eq 1 ]; then
         step "backend 自动格式化" backend golangci-lint fmt ./...
       fi

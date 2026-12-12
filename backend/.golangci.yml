@@ -73,6 +73,46 @@ linters:
             - pkg: github.com/google/wire
               desc: "A4: 同上"
 
+        # P0-2：业务域分包后的域间单向依赖基线。
+        # 业务域在每一层建同名子包（internal/{model,repository,service,handler}/<域>/），
+        # 层规则（service/handler/model）对子包自动生效；这里补域与域之间的方向约束，
+        # 事实链上游不得反向依赖下游，防止 12 个域落地后形成网状耦合。
+        # 这些规则是预置：目录出现后自动生效；当前 agri 切片暂留层根（见 backend/AGENTS.md）。
+        # 新增域时在同一提交里往上/下游规则补边。
+        domain-marketstore-upstream:
+          files:
+            - "**/internal/service/marketstore/**"
+          deny:
+            - pkg: github.com/ccnuzw/agrilysis/internal/service/analytics
+              desc: "P0-2: MarketStore 是事实仓上游，不得依赖下游 Analytics"
+            - pkg: github.com/ccnuzw/agrilysis/internal/service/judgment
+              desc: "P0-2: MarketStore 不得依赖下游 Judgment"
+            - pkg: github.com/ccnuzw/agrilysis/internal/service/decision
+              desc: "P0-2: MarketStore 不得依赖下游 Decision"
+        domain-analytics-upstream:
+          files:
+            - "**/internal/service/analytics/**"
+          deny:
+            - pkg: github.com/ccnuzw/agrilysis/internal/service/judgment
+              desc: "P0-2: Analytics 不得依赖下游 Judgment"
+            - pkg: github.com/ccnuzw/agrilysis/internal/service/decision
+              desc: "P0-2: Analytics 不得依赖下游 Decision"
+
+        # 红线⑤（P1-5）：LLM 工具 / Copilot 层不得直连存储、不得出现裸 SQL 或写库。
+        # 工具经受限契约取数，由上层编排注入；这里用 depguard 静态卡死。
+        llm-tool-no-storage:
+          files:
+            - "**/internal/copilot/**"
+          deny:
+            - pkg: github.com/ccnuzw/agrilysis/internal/repository
+              desc: "红线⑤: Copilot 工具层不得直连数据层，只能经受控工具契约取数"
+            - pkg: github.com/ccnuzw/agrilysis/internal/cache
+              desc: "红线⑤: Copilot 工具层不得直连缓存层"
+            - pkg: gorm.io/gorm
+              desc: "红线⑤: Copilot 工具层不得用 ORM"
+            - pkg: database/sql
+              desc: "红线⑤: Copilot 工具层不得出现裸 SQL"
+
     # R1：函数长度与复杂度上限
     funlen:
       lines: 80

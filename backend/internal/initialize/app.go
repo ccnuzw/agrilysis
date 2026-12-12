@@ -98,6 +98,11 @@ func New(cfg *config.Config) (*App, error) {
 		}
 	}
 
+	// 农产品决策切片：没有数据库时不注册（repo 需要连接池）。
+	var agriSvc *service.AgriService
+	if repoDB != nil {
+		agriSvc = service.NewAgriService(repository.NewAgriRepo(repoDB))
+	}
 
 	engine := router.New(router.Deps{
 		Logger:         log,
@@ -107,6 +112,7 @@ func New(cfg *config.Config) (*App, error) {
 		Account:        accountSvc,
 		UserAdmin:      userAdminSvc,
 		ModelProviders: providerSvc,
+		Agri:           agriSvc,
 		Audit:          auditSvc,
 		AuthStore:      newAuthStore(repoDB),
 		AuthLimiter:    authLimiter,

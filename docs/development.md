@@ -70,7 +70,7 @@ bun run dev
 
 ```mermaid
 flowchart LR
-  B[浏览器] -->|HTTP / WebSocket| W["web<br/>React 19 + Vite"]
+  B[浏览器] -->|HTTP| W["web<br/>React 19 + Vite"]
   W -->|"/api 代理"| S["backend<br/>Go + Gin"]
   S --> P[("PostgreSQL 16")]
   S --> R[("Redis 7")]
@@ -79,13 +79,13 @@ flowchart LR
 ```
 
 当前已打通「浏览器 → web → backend → PostgreSQL / Redis」：`/health` 是存活探针，`/ready` 会真的去 ping 数据库与缓存；鉴权接口已可用。
-数据接入、分析、Agent、后台任务与推送**尚未接入**，边界见 [目标架构](design/目标架构/目标架构.md)，接入时先补设计记录再写代码。
+首条业务切片（观测录入 → 区域价差指标 → 观点/决策 → 一页纸）已接入，设计见 [首条垂直切片](design/首条垂直切片/首条垂直切片.md)。数据接入、Agent、后台任务与推送仍按产品宪法分期推进；异步与推送方式未定前，各入口不要自己轮询。
 
 - **请求链路**：`router → middleware → handler → service → repository / cache`，依赖单向下行，由 `depguard` 检查。
 - **依赖组装**：只在 `internal/initialize/app.go` 手动组装，不引入 DI 框架。
 - **统一响应**：`internal/pkg/response` 的 `OK / OKPage / Fail`；业务错误用 `internal/pkg/errcode` 的类型。
 - **迁移**：结构只由 `backend/migrations/*.sql` 决定，服务启动时执行未跑过的文件并记录在 `schema_migrations`；**只向前**。
-- **前端**：资源读写走 HTTP；将来接异步任务时状态由 WebSocket 推送 + 断线对账，入口不自己轮询。
+- **前端**：资源读写走 HTTP；异步任务的状态同步方式以产品宪法为准，未定前入口不自己轮询。
 
 ### 技术栈
 
