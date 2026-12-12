@@ -103,6 +103,10 @@ jobs:
       - name: Test（含 race）
         run: go test -race ./...
 
+      - name: 金标准评测（红线⑦）
+        if: ${{ hashFiles('backend/internal/tests/eval/**/*.go') != '' }}
+        run: go test ./internal/tests/eval/...
+
   web:
     name: Web (format + typecheck + lint + test + build)
     runs-on: ubuntu-latest

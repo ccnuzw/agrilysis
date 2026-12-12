@@ -8,6 +8,10 @@
  *   UI_CHECK_ROUTES=/,/status node scripts/ui-check.mjs
  *   UI_CHECK_WIDTHS=375,768,1280 node scripts/ui-check.mjs
  *   UI_CHECK_REDUCED_MOTION=1 node scripts/ui-check.mjs   # 系统「减少动态效果」下再跑一遍
+ *   UI_CHECK_TOKEN=<登录令牌> node scripts/ui-check.mjs    # 额外体检需要登录的 /decision
+ *
+ * 认证页：设置 UI_CHECK_TOKEN 后，脚本会把令牌写入 localStorage（键 agrilysis.auth.token）
+ * 并把 /decision 纳入默认路线；不设置时只量公开页，避免把登录页误当成工作台。
  *
  * Playwright 不进项目依赖（要下浏览器，太重）。一次性准备：
  *   mkdir -p /tmp/pw && cd /tmp/pw && bun add playwright && bunx playwright install chromium
@@ -26,7 +30,11 @@ import { pathToFileURL } from "node:url";
 
 // 默认用 localhost 而不是 127.0.0.1：vite 只监听 ::1 时，127.0.0.1 会连不上
 const BASE = process.env.UI_CHECK_URL ?? "http://localhost:5173";
-const ROUTES = (process.env.UI_CHECK_ROUTES ?? "/,/status,/design-system,/login").split(",");
+const AUTH_TOKEN = process.env.UI_CHECK_TOKEN ?? "";
+const DEFAULT_ROUTES = "/,/status,/design,/login";
+const ROUTES = (
+  process.env.UI_CHECK_ROUTES ?? (AUTH_TOKEN ? `${DEFAULT_ROUTES},/decision` : DEFAULT_ROUTES)
+).split(",");
 const REDUCED_MOTION = process.env.UI_CHECK_REDUCED_MOTION === "1";
 const WIDTHS = (process.env.UI_CHECK_WIDTHS ?? "375,768,1280")
   .split(",")
@@ -309,6 +317,9 @@ let failed = 0;
 let hinted = 0;
 console.log(`体检目标：${BASE}`);
 console.log(`路线：${ROUTES.join(" ")}；宽度：${WIDTHS.join(" / ")}`);
+if (ROUTES.includes("/decision") && !AUTH_TOKEN) {
+  console.log("提示：/decision 需要登录，请设置 UI_CHECK_TOKEN");
+}
 if (REDUCED_MOTION) console.log("动效偏好：reduce（模拟系统「减少动态效果」）");
 
 for (const width of WIDTHS) {
@@ -318,12 +329,25 @@ for (const width of WIDTHS) {
     // 开着「减少动态效果」时，动效应瞬时完成，但布局与可读性必须不变
     reducedMotion: REDUCED_MOTION ? "reduce" : "no-preference",
   });
+  if (AUTH_TOKEN) {
+    await context.addInitScript((token) => {
+      window.localStorage.setItem("agrilysis.auth.token", token);
+    }, AUTH_TOKEN);
+  }
   const page = await context.newPage();
 
   for (const route of ROUTES) {
     console.log(`\n[${width}px] ${route}`);
     try {
-      await page.goto(`${BASE}${route}`, { waitUntil: "networkidle", timeout: 20000 });
+      const target = new URL(`${BASE}${route}`);
+      const response = await page.goto(target.href, { waitUntil: "networkidle", timeout: 20000 });
+      if (!response?.ok()) throw new Error(`HTTP ${response?.status() ?? "无响应"}`);
+      if (new URL(page.url()).pathname !== target.pathname) {
+        throw new Error(`已跳转到 ${new URL(page.url()).pathname}`);
+      }
+      if (await page.getByRole("heading", { name: "这个页面不存在", exact: true }).isVisible()) {
+        throw new Error("页面不存在");
+      }
     } catch (error) {
       console.log(`  打不开页面：${error.message}`);
       failed += 1;
