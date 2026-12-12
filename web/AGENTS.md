@@ -41,6 +41,10 @@ web/
 └── docs/coding-standards.md
 ```
 
+**异步与推送只走 `src/utils/sse.ts` + `src/api/long-task.ts`**（长任务轮询、断线续传、鉴权失效联动）。
+SSE 在空行确认事件与续传 ID，空 `id` 清除旧续传 ID，`done` 结束订阅；断连时丢弃未结束的事件。
+后端 `/tasks` 路由落地前，这两个模块没有页面调用点；各入口也不得自己轮询。
+
 ## 硬性规则
 
 1. **接口调用只放 `src/api/`**，页面与组件不直接 `fetch`。
