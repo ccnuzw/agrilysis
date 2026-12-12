@@ -2,9 +2,9 @@
 
 本文件写给在本仓库写代码的 AI 编码助手和新加入的开发者。**「必须遵守的优先级」和「工作方式」两节是硬约束**，其余是索引。
 
-仓库现状：**底座已初始化，业务尚未开始**。`backend/` 有健康检查、就绪探活、数据库/缓存接入、迁移器与用户名密码鉴权；
-`web/` 有设计系统（三层 token + 清透胶囊外壳）、请求层、登录/注册与状态页。
-目标架构与边界见 [docs/design/目标架构](docs/design/目标架构/目标架构.md)；本仓从 yumi 底座复制，没有旧项目的历史与归档。
+仓库现状：**底座已初始化，首条业务垂直切片已落地**。`backend/` 有健康检查、就绪探活、数据库/缓存接入、迁移器、用户名密码鉴权，以及农产品决策切片（观测 → 指标 → 观点 → 决策 → 一页纸）；
+`web/` 有设计系统（三层 token + 清透胶囊外壳）、请求层、登录/注册、状态页与决策工作台。
+产品宪法与总体设计见 [docs/design/产品宪法与总体设计](docs/design/产品宪法与总体设计/产品宪法与总体设计.md)（历史目标架构 [已取代](docs/design/目标架构/目标架构.md)）；本仓从 yumi 底座复制，没有旧项目的历史与归档。
 
 ## 必须遵守的优先级
 
@@ -24,7 +24,7 @@
 | [docs/standards/](docs/standards/README.md)                  | 完整规范：A 架构 / E 错误日志 / R 可读性 / U 复用 / T 测试 / G 工程化 / V UI 与交互 |
 | [docs/deployment.md](docs/deployment.md)                     | 生产部署、升级、备份与回退                                   |
 | [docs/design/](docs/design/README.md)                        | 设计记录（背景、决定、取舍、分期）                            |
-| [docs/design/目标架构](docs/design/目标架构/目标架构.md)      | 系统级架构：数据面、智能体、异步与推送边界                    |
+| [docs/design/产品宪法与总体设计](docs/design/产品宪法与总体设计/产品宪法与总体设计.md) | 产品宪法与总体设计：三本账、双时间、头寸三态、决策权、工程红线 |
 | [.claude/skills/ci-check/SKILL.md](.claude/skills/ci-check/SKILL.md) | 提交前对齐 CI 的完整修法                                      |
 | [.claude/skills/ui-design/SKILL.md](.claude/skills/ui-design/SKILL.md) | 界面设计五步流程（信息层级 → 版式 → token → 动效 → 实测验收）  |
 
@@ -85,7 +85,7 @@ CI 经常因为格式 / lint 挂掉返工，下面几条是硬约束：
 - HTTP 响应只走 `internal/pkg/response` 的 `OK / OKPage / Fail`，handler 里不出现 `c.JSON`。
 - 业务错误只在 service 产生，且必须是 `internal/pkg/errcode` 的类型；已发布的错误码数值不改。
 - 数据库结构只由 `backend/migrations/` 的 SQL 决定，**只向前**：已发布的迁移文件不改、不删、不改名；删列改名按 Expand–Contract 分两个版本做。
-- 前端通过 HTTP 读写资源；异步与推送方式以 [目标架构](docs/design/目标架构/目标架构.md) 为准，未定前不要各入口自己轮询。
+- 前端通过 HTTP 读写资源；异步与推送方式以 [产品宪法与总体设计](docs/design/产品宪法与总体设计/产品宪法与总体设计.md) 为准，未定前不要各入口自己轮询。
 - 鉴权：注册/登录签发自研 HS256 JWT；受保护接口一律挂在 `router` 的 authed 分组下，业务查询必须带 `user_id`。
 - 农产品数据的来源、抓取时间、地区、单位、品种必须一起入库；LLM 只通过工具取数，不直连数据库。
 - `/health` 是存活探针（不碰依赖），`/ready` 是就绪探针（真 ping 数据库与缓存，失败返回 503 + `10008`）。

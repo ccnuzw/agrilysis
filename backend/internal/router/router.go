@@ -33,6 +33,8 @@ type Deps struct {
 	ModelProviders *service.ModelProviderService
 	// Audit 提供操作审计查询、目录与导出；为 nil 时不注册审计路由。
 	Audit *service.AuditService
+	// Agri 提供农产品决策切片接口（观测→指标→观点→决策→一页纸）；为 nil 时不注册。
+	Agri *service.AgriService
 	// AuthStore 供鉴权中间件校验 token_version、状态与角色；为 nil 时只验签。
 	AuthStore middleware.UserStateStore
 	// AuthLimiter 按 IP 限制登录/注册；为 nil 时跳过。
@@ -105,6 +107,7 @@ func registerAuthRoutes(v1 *gin.RouterGroup, d Deps) {
 	registerModelProviderRoutes(authed, d)
 	registerAdminRoutes(authed, d)
 	registerAuditRoutes(authed, d)
+	registerAgriRoutes(authed, d)
 }
 
 // registerAccountRoutes 注册登录用户的自助管理接口。
@@ -179,6 +182,23 @@ func registerAuditRoutes(authed *gin.RouterGroup, d Deps) {
 	superAdmin.GET("/audit-logs", auditHandler.List)
 	superAdmin.GET("/audit-logs/:id", auditHandler.Get)
 	superAdmin.POST("/audit-logs/export", auditHandler.Export)
+}
+
+// registerAgriRoutes 注册农产品决策切片接口（全部需要登录）。
+func registerAgriRoutes(authed *gin.RouterGroup, d Deps) {
+	if d.Agri == nil {
+		return
+	}
+	agriHandler := handler.NewAgriHandler(d.Agri)
+	authed.POST("/agri/observations", agriHandler.IngestObservation)
+	authed.GET("/agri/observations", agriHandler.ListObservations)
+	authed.POST("/agri/indicators/region-spread", agriHandler.ComputeSpread)
+	authed.POST("/agri/copilot/views/draft", agriHandler.DraftView)
+	authed.POST("/agri/views", agriHandler.CreateView)
+	authed.GET("/agri/views", agriHandler.ListViews)
+	authed.GET("/agri/views/:id", agriHandler.GetView)
+	authed.POST("/agri/decisions", agriHandler.CreateDecision)
+	authed.GET("/agri/decisions/:id/one-pager", agriHandler.OnePager)
 }
 
 // ginMode 把配置里的模式转成 gin 常量。

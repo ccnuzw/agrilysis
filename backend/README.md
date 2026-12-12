@@ -126,6 +126,15 @@ curl -s http://127.0.0.1:8080/api/v1/auth/profile \
 | GET  | `/api/v1/auth/model-preference` | 是 | 当前用户的模型偏好与有效性 |
 | PUT  | `/api/v1/auth/model-preference` | 是 | 保存当前用户的模型偏好 |
 | DELETE | `/api/v1/auth/model-preference` | 是 | 清除当前用户的模型偏好 |
+| POST | `/api/v1/agri/observations` | 是 | 录入一条价格观测（事实只追加；`value` 必填，可为 `0`；业务时间不得晚于当前时间 24 小时） |
+| GET  | `/api/v1/agri/observations` | 是 | 按序列查 as-of 观测（`series_key` 必填，`from`/`to`/`as_of` 为 RFC3339） |
+| POST | `/api/v1/agri/indicators/region-spread` | 是 | 计算两现货序列区域价差 A − B 并落指标 |
+| POST | `/api/v1/agri/copilot/views/draft` | 是 | Copilot 由指标起草观点（只返回草稿，不落库） |
+| POST | `/api/v1/agri/views` | 是 | 确认落库观点（依据、`[0,1]` 内的置信度、非空白失效条件均必填） |
+| GET  | `/api/v1/agri/views` | 是 | 当前用户创建的观点列表（可按 `instrument`、`limit` 过滤） |
+| GET  | `/api/v1/agri/views/:id` | 是 | 读取当前用户创建的一条观点（不存在/不属于本人返回 31004） |
+| POST | `/api/v1/agri/decisions` | 是 | 创建决策（须关联至少一个本人创建且生效的观点） |
+| GET  | `/api/v1/agri/decisions/:id/one-pager` | 是 | 生成当前用户一条决策的一页纸，回溯到指标与原子观测 |
 
 `/health` 与 `/ready` 分开是刻意的：进程活着不代表能干活，依赖挂了要让负载均衡摘流量，
 而不是重启一个没问题的进程。新增接口时同步更新本表（G8）。
@@ -180,6 +189,13 @@ curl -s http://127.0.0.1:8080/api/v1/auth/profile \
 | `30008` | 模型不可用或已停用   | 409  |
 | `30009` | 没有可用的模型       | 409  |
 | `30010` | 尚未选择模型         | 409  |
+| `31001` | 农产品参数不合法     | 400  |
+| `31002` | 数据不足，无法计算指标 | 422 |
+| `31003` | 指标不存在           | 404  |
+| `31004` | 观点不存在           | 404  |
+| `31005` | 决策不存在           | 404  |
+| `31006` | 观点缺少必备要素     | 422  |
+| `31007` | 决策必须关联有效观点 | 422  |
 
 业务码从 `3xxxx` 起（A9）。已发布的数值不改。
 

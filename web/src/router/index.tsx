@@ -13,6 +13,9 @@ const DesignSystemPage = lazy(() =>
   import("@/pages/design-system").then((m) => ({ default: m.DesignSystemPage })),
 );
 const StatusPage = lazy(() => import("@/pages/status").then((m) => ({ default: m.StatusPage })));
+const DecisionWorkbenchPage = lazy(() =>
+  import("@/pages/decision-workbench").then((m) => ({ default: m.DecisionWorkbenchPage })),
+);
 const LoginPage = lazy(() => import("@/pages/login").then((m) => ({ default: m.LoginPage })));
 const ProfilePage = lazy(() => import("@/pages/profile").then((m) => ({ default: m.ProfilePage })));
 const SetPasswordPage = lazy(() =>
@@ -54,6 +57,14 @@ export const router = createBrowserRouter([
       { index: true, element: <OverviewPage /> },
       { path: "design", element: <DesignSystemPage /> },
       { path: "status", element: <StatusPage /> },
+      {
+        path: "decision",
+        element: (
+          <RequireAuth>
+            <DecisionWorkbenchPage />
+          </RequireAuth>
+        ),
+      },
       { path: "login", element: <LoginPage /> },
       {
         path: "profile",
