@@ -83,6 +83,7 @@ curl -s http://127.0.0.1:8080/api/v1/auth/profile \
 | `auth.rate_limit.window`   | `5m`           | 限流计数窗口                                             |
 | `auth.rate_limit.max_attempts` | `10`       | 窗口内允许的尝试次数                                     |
 | `auth.rate_limit.block_duration` | `15m`   | 超限后的冷却时间                                         |
+| `security.encryption_key`  | 空             | 敏感字段加密主密钥，**至少 32 字节**；非 debug 必须注入（`APP_SECURITY_ENCRYPTION_KEY`），与 `auth.secret` 解耦。换钥需重新填写供应商 API Key |
 | `log.level`                | `info`         | `debug` / `info` / `warn` / `error`                      |
 | `log.format`               | `json`         | `json` / `text`                                          |
 
@@ -184,7 +185,8 @@ curl -s http://127.0.0.1:8080/api/v1/auth/profile \
 
 用户角色：`super_admin` / `admin` / `user`。**第一个注册的用户自动成为超级管理员**；
 管理员只能管理普通用户，超级管理员可管理所有用户，但系统始终保留至少一个正常状态的超级管理员。
-模型供应商的 API Key 用 `auth.secret` 派生出的 AES-256 密钥加密后落库，接口只返回 `has_api_key`
+模型供应商的 API Key 用 `security.encryption_key` 派生出的 AES-256 密钥加密后落库（与 `auth.secret`
+分离，轮换 JWT 密钥不影响历史密文），接口只返回 `has_api_key`
 与脱敏后的 `api_key_masked`（前 4 位 + `****` + 后 4 位，短于 16 个字符时整体打码），完整明文不出后端。
 
 ## 目录

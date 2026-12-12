@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 升级：先在线备份数据库，再构建并重建，等就绪；任一步失败退回原版本。
+# 升级：先在线备份数据库，再构建并重建，等就绪；激活前失败恢复配置，激活后失败保留现场并人工处置。
 #
 #   bash scripts/update.sh                 # 升到仓库 VERSION 里的版本
 #   bash scripts/update.sh --tag 0.2.0     # 指定版本（也可用于回退，如 --tag 0.1.0）
@@ -31,11 +31,11 @@ usage() {
   --timeout SECONDS  等新版本就绪的最长时间，默认 300
   -h, --help         显示帮助
 
-失败时会自动把 .env 的 IMAGE_TAG 改回旧值并重建，库结构不会被回退
-（迁移只向前）——真需要回退结构，用备份文件恢复，见 docs/deployment.md。
+构建失败时会把 .env 的 IMAGE_TAG 恢复为旧值；一旦执行过 docker compose up -d，
+数据库迁移就可能已经发生，脚本不会自动启动旧版本或声称已回退，而是保留现场供人工判断。
+需要恢复数据库时使用升级前备份，见 docs/deployment.md。
 EOF
 }
-
 while [ $# -gt 0 ]; do
   case "$1" in
     --tag) TAG="${2:?--tag 需要参数}"; shift 2 ;;
@@ -71,7 +71,7 @@ docker compose version >/dev/null 2>&1 || die "需要 Docker Compose v2"
 [ -f .env ] || die "没有 .env：首次部署请先跑 bash scripts/deploy.sh"
 command -v curl >/dev/null 2>&1 || die "需要 curl 做健康检查"
 
-read_env() { grep -E "^$1=" .env | head -1 | cut -d= -f2-; }
+read_env() { awk -v prefix="$1=" 'index($0, prefix) == 1 { print substr($0, length(prefix) + 1); exit }' .env; }
 
 set_env() {
   local key="$1" value="$2" tmp
@@ -84,6 +84,21 @@ set_env() {
   cat "$tmp" > .env
   rm -f "$tmp"
 }
+
+# 升级旧部署时才做兼容迁移：旧版本历史密文由 AUTH_SECRET 派生，
+# 因此缺少 ENCRYPTION_KEY 时沿用原 AUTH_SECRET，避免历史供应商 API Key 失解。
+ensure_encryption_key() {
+  local current legacy
+  current="$(read_env ENCRYPTION_KEY)"
+  if [ -n "$current" ]; then
+    return 0
+  fi
+  legacy="$(read_env AUTH_SECRET)"
+  [ -n "$legacy" ] || die ".env 里既没有 ENCRYPTION_KEY 也没有 AUTH_SECRET，无法升级"
+  set_env ENCRYPTION_KEY "$legacy"
+  warn "检测到 legacy .env：已令 ENCRYPTION_KEY 沿用原 AUTH_SECRET，以兼容历史密文"
+}
+ensure_encryption_key
 
 OLD_TAG="$(read_env IMAGE_TAG)"
 [ -n "$OLD_TAG" ] || die ".env 里没读到 IMAGE_TAG"
@@ -128,28 +143,37 @@ if [ "$TAG" = "$OLD_TAG" ]; then
   warn "目标版本与当前版本相同（${TAG}），只做重建"
 fi
 
-# ---------- 2. 构建并重建 ----------
-rollback() {
-  warn "新版本（${TAG}）没就绪，回退到 ${OLD_TAG}"
+# ---------- 2. 构建并激活 ----------
+restore_pre_activation() {
+  warn "新版本（${TAG}）尚未激活，恢复 .env 的 IMAGE_TAG=${OLD_TAG}"
   set_env IMAGE_TAG "$OLD_TAG"
-  docker compose up -d || warn "回退重建也失败了，需要人工介入：docker compose ps / logs"
-  die "升级失败，已回退到 ${OLD_TAG}。库结构不会自动回退，需要时用 backups/ 里的备份恢复"
+  die "升级在激活前失败；旧容器未被本步骤替换"
+}
+
+activation_failed() {
+  warn "新版本（${TAG}）激活后未就绪。此时数据库迁移可能已经执行，禁止自动启动旧版本。"
+  warn "已保留 IMAGE_TAG=${TAG} 与当前容器现场；先检查 docker compose ps / logs，再按 docs/deployment.md 决定前滚或从备份恢复。"
+  die "升级失败，未执行自动回退"
 }
 
 set_env IMAGE_TAG "$TAG"
 log "构建 $TAG 镜像"
-docker compose build || rollback
+docker compose build || restore_pre_activation
 
 log "重建容器（数据卷不动）"
-docker compose up -d || rollback
+if ! docker compose up -d; then
+  docker compose ps || true
+  docker compose logs --tail 60 backend || true
+  activation_failed
+fi
 
 log "等待 $TAG 就绪（最多 ${TIMEOUT} 秒）"
 if ! wait_ready; then
-  docker compose ps
-  docker compose logs --tail 60 backend
-  rollback
+  docker compose ps || true
+  docker compose logs --tail 60 backend || true
+  activation_failed
 fi
 
-log "升级完成：$OLD_TAG → $TAG"
+log "升级完成：${OLD_TAG} → ${TAG}"
 printf '\n访问地址：http://localhost:%s\n' "$WEB_PORT"
-printf '回退版本：bash scripts/update.sh --tag %s\n' "$OLD_TAG"
+printf '如需人工回退，请按 docs/deployment.md 先确认数据库迁移兼容性；迁移只向前，不保证旧镜像可直接启动。\n'

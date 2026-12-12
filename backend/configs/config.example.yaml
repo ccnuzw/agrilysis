@@ -54,6 +54,13 @@ auth:
     max_attempts: 10
     block_duration: 15m
 
+security:
+  # 敏感字段（模型供应商 APIKey）的加密主密钥，至少 32 字节。
+  # 与 auth.secret 刻意分离：轮换令牌签名密钥不会导致历史密文解不开。
+  # 生产必须由环境变量 APP_SECURITY_ENCRYPTION_KEY 注入；非 debug 留空拒绝启动。
+  # 本地 debug 留空会回退到内置开发密钥（固定值，仅限本地，重启后仍可解旧密文）。
+  encryption_key: ""
+
 log:
   # debug / info / warn / error
   level: info

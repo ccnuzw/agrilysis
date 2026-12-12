@@ -54,6 +54,11 @@ func New(cfg *config.Config) (*App, error) {
 		return nil, err
 	}
 
+	// 数据加密主密钥与 JWT 签名密钥解耦：单独校验，轮换令牌密钥不影响已落库密文。
+	if err := resolveEncryptionKey(cfg, log); err != nil {
+		return nil, err
+	}
+
 	db, err := NewDB(cfg.Database, log)
 	if err != nil {
 		return nil, err
@@ -79,11 +84,20 @@ func New(cfg *config.Config) (*App, error) {
 		auditSvc = service.NewAuditService(auditRepo)
 	}
 	authSvc, accountSvc, userAdminSvc := newUserServices(repoDB, cfg.Auth, authLimiter, auditRepo, auditSvc)
-	providerSvc, err := newModelProviderService(repoDB, cfg.Auth.Secret)
+	providerSvc, err := newModelProviderService(repoDB, cfg.Security.EncryptionKey)
 	if err != nil {
 		closeDB(db)
 		return nil, err
 	}
+	if providerSvc != nil {
+		// 历史版本用 auth.secret 派生密钥加密供应商 API Key；启动时显式校验并幂等升级到独立数据密钥。
+		// 无数据库时 providerSvc 为 nil，因此不会触碰迁移路径。
+		if err := providerSvc.UpgradeAPIKeyEncryption(context.Background(), secret.DeriveKey(cfg.Auth.Secret)); err != nil {
+			closeDB(db)
+			return nil, fmt.Errorf("升级供应商 API Key 加密失败: %w", err)
+		}
+	}
+
 
 	engine := router.New(router.Deps{
 		Logger:         log,
